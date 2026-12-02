@@ -111,38 +111,36 @@ class AlphaToneTest {
         assertEquals(.5,peak(half)/peak(full),.001)
         assertTrue(render(notes,true,music=0.0,clickMix=0.0).all { abs(it)<1e-7f })
     }
-    @Test fun bothAuthoredLeadDemosFadeOnlyLeadAndKeepAnAudibleBackingTrack() {
+    @Test fun multiTrackEnsembleFadesOnlyLeadAndKeepsAudibleBackingTracks() {
         val reports=mutableListOf<String>()
-        for(id in listOf("local.demo-c","local.demo-capo","local.demo-rock","local.daily-practice")) {
-            val practice=if(id=="local.daily-practice") "DP-03-advanced" else "SOLO-original"
-            val plan=SongTestLibrary.repository.resolve(PracticeKey(id,practice).encoded).sequence.performance
-            val score=AlphaScoreAdapter.fromPlan(plan)
-            val (midi,_)=EngineProjection.generate(score)
-            val sourceTracks=plan.score.tracks.filter { it.id in plan.practice.mixTrackIds }
-            fun sample(round: Int): FloatArray {
-                val exporter=AlphaSynthAudioExporter(AudioExportOptions().apply { sampleRate=44100.0;masterVolume=AlphaTone.MASTER;metronomeVolume=0.0 })
-                exporter.loadMidiFile(midi);exporter.loadSoundFont(Uint8Array(font.asUByteArray()))
-                score.tracks.forEach { track ->
-                    val lead=sourceTracks[track.index.toInt()].id in plan.practice.lesson!!.leadTrackIds
-                    val gain=AlphaTone.trackVolume(track.playbackInfo.volume,1.0,if(lead) PracticeExtensions.leadGain(round) else 1.0)
-                    exporter.channelSetMixVolume(track.playbackInfo.primaryChannel,gain)
-                    exporter.channelSetMixVolume(track.playbackInfo.secondaryChannel,gain)
-                }
-                exporter.setup()
-                return exporter.render(750.0)!!.samples!!.data.toList().toFloatArray()
+        val id="local.tsukiusagi.condensed-ensemble"
+        val plan=SongTestLibrary.repository.resolve(PracticeKey(id,"climax").encoded).sequence.performance
+        val score=AlphaScoreAdapter.fromPlan(plan)
+        val (midi,_)=EngineProjection.generate(score)
+        val sourceTracks=plan.score.tracks.filter { it.id in plan.practice.mixTrackIds }
+        assertTrue("Expected multi-track ensemble",sourceTracks.size>1)
+        fun sample(round: Int): FloatArray {
+            val exporter=AlphaSynthAudioExporter(AudioExportOptions().apply { sampleRate=44100.0;masterVolume=AlphaTone.MASTER;metronomeVolume=0.0 })
+            exporter.loadMidiFile(midi);exporter.loadSoundFont(Uint8Array(font.asUByteArray()))
+            score.tracks.forEach { track ->
+                val lead=sourceTracks[track.index.toInt()].id==plan.practice.mainTrackId
+                val gain=AlphaTone.trackVolume(track.playbackInfo.volume,1.0,if(lead) PracticeExtensions.leadGain(round) else 1.0)
+                exporter.channelSetMixVolume(track.playbackInfo.primaryChannel,gain)
+                exporter.channelSetMixVolume(track.playbackInfo.secondaryChannel,gain)
             }
-            val full=sample(0);val low=sample(1);val backing=sample(2)
-            val delta=full.indices.map { full[it]-backing[it] }
-            assertTrue("$id backing was muted",peak(backing)>.0001)
-            assertTrue("$id lead had no sound",delta.maxOf { abs(it) }>.0001)
-            val error=full.indices.maxOf { abs((low[it]-backing[it])-.3f*delta[it]) }
-            val deltaPeak=delta.maxOf { abs(it) }
-            reports+="$id fullPeak=${peak(full)} lowPeak=${peak(low)} backingPeak=${peak(backing)} gainError=$error relativeError=${error/deltaPeak}"
-            File(output,"lead-fade.txt").writeText(reports.joinToString("\n"))
-            // The SDK's palm-mute voice processing is not exactly linear at every sample.
-            assertTrue(reports.last(),error/deltaPeak<.01)
-            wav("$id-lead-100",full);wav("$id-lead-30",low);wav("$id-lead-0-backing",backing)
+            exporter.setup()
+            return exporter.render(1500.0)!!.samples!!.data.toList().toFloatArray()
         }
+        val full=sample(0);val low=sample(1);val backing=sample(2)
+        val delta=full.indices.map { full[it]-backing[it] }
+        assertTrue("$id backing was muted",peak(backing)>.0001)
+        assertTrue("$id lead had no sound",delta.maxOf { abs(it) }>.0001)
+        val error=full.indices.maxOf { abs((low[it]-backing[it])-.3f*delta[it]) }
+        val deltaPeak=delta.maxOf { abs(it) }
+        reports+="$id fullPeak=${peak(full)} lowPeak=${peak(low)} backingPeak=${peak(backing)} gainError=$error relativeError=${error/deltaPeak}"
         File(output,"lead-fade.txt").writeText(reports.joinToString("\n"))
+        // The SDK's palm-mute voice processing is not exactly linear at every sample.
+        assertTrue(reports.last(),error/deltaPeak<.01)
+        wav("$id-lead-100",full);wav("$id-lead-30",low);wav("$id-lead-0-backing",backing)
     }
 }

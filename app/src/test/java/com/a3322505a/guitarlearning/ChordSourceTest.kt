@@ -24,14 +24,14 @@ class ChordSourceTest {
     }
     @Test fun selectedPackageChordResolvesWithoutFoundationNameLookup() {
         val repository=SongTestLibrary.repository()
-        val chord=repository.reload().chords.first { encodedPackageId(it.id)=="local.demo-c" }
+        val chord=repository.reload().chords.first { encodedPackageId(it.id)=="personal.jpop-chords-20261103" }
         val sequence=chordSequence(chord,chord,ChordExercise.CHECK,4)
         assertSame(chord,sequence.chordAt(sequence.sections.single()))
     }
 
     @Test fun selectedPackageChordCompilesWithoutFoundationNameLookup() {
         val repository=SongTestLibrary.repository()
-        val chord=repository.reload().chords.first { encodedPackageId(it.id)=="local.demo-c" }
+        val chord=repository.reload().chords.first { encodedPackageId(it.id)=="personal.jpop-chords-20261103" }
         val sequence=chordSequence(chord,chord,ChordExercise.CHECK,4)
         assertEquals(chord.positions.map(chord::midi),sequence.performance.notes.map { it.note.midi })
     }
@@ -39,8 +39,8 @@ class ChordSourceTest {
     @Test fun allLoadedCardsKeepGripIdentityTeachingAndSoundAcrossExercises() {
         val chords=SongTestLibrary.repository().reload().chords
         assertTrue(chords.size>=21)
-        assertTrue(chords.any { encodedPackageId(it.id)=="local.demo-c" })
-        assertTrue(chords.any { encodedPackageId(it.id)=="local.demo-capo" && it.capoFret==2 })
+        assertTrue(chords.any { encodedPackageId(it.id)=="personal.jpop-chords-20261103" })
+        assertTrue(chords.any { encodedPackageId(it.id)=="local.shayou" && it.capoFret==3 })
         assertEquals(chords.size,chords.map { it.id }.distinct().size)
         assertTrue(chords.any { c -> c.barres.isNotEmpty() })
         assertTrue(chords.any { c -> c.frets.any { it==null } && c.frets.any { it==0 } })
@@ -73,7 +73,7 @@ class ChordSourceTest {
     }
 
     @Test fun identicalNamesNeverReplaceDifferentLoadedGrips() {
-        val loaded=SongTestLibrary.repository().reload().chords.filter { encodedPackageId(it.id)=="local.demo-c" }
+        val loaded=SongTestLibrary.repository().reload().chords.filter { encodedPackageId(it.id)=="personal.jpop-chords-20261103" }
         // Exercise a name collision with two real, independently reviewed source grips.
         val low=loaded.first().copy(name="同名测试")
         val high=loaded.first { it.frets!=loaded.first().frets }.copy(name="同名测试")

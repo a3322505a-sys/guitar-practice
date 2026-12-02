@@ -131,7 +131,7 @@ class SongRepository(private val root: File,private val reader: SongReader,
                         val voicing=SongCodec.voicing(v)
                         voicing.chord(tracks.first { it.id==voicing.trackId },metadata.s("title"),metadata.s("source"),PracticeKey(e.packageId,voicing.id).encoded)
                     }
-                    external+=phrases;chords+=if(e.packageId=="local.teaching-native") songChords.filter { c -> Chords.all.none { it.name==c.name && it.frets==c.frets && it.fingers==c.fingers && it.capoFret==c.capoFret && it.openStringMidi==c.openStringMidi } } else songChords.distinctBy { listOf(it.name,it.frets,it.fingers,it.capoFret,it.openStringMidi) }
+                    external+=phrases;chords+=songChords.distinctBy { listOf(it.name,it.frets,it.fingers,it.capoFret,it.openStringMidi) }
                     metadata.objects("aliases").forEach { alias -> aliases[PracticeKey(e.packageId,alias.s("from")).encoded]=PracticeKey(e.packageId,alias.s("to")).encoded }
                     metadata.objects("practices").filter { it.s("visibility")=="core" }.forEach { visible+=PracticeKey(e.packageId,it.s("id")).encoded }
                     packages+=SongRevision(e.pin,metadata.s("title"),metadata["author"] as? String

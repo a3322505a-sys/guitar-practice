@@ -35,8 +35,7 @@ class PhraseSettingsStore(private val prefs: SharedPreferences,private val resol
         prefs.edit().putBoolean(prefix+"sourceTempo",source).putFloat(prefix+"speedPercent",multiplier.coerceIn(25.0,200.0).toFloat()).apply()
     }
     fun selected(): Phrase {
-        val initial=com.a3322505a.guitarlearning.music.score.PracticeKey("local.teaching-native","FB-1").encoded
-        val requested=runCatching { prefs.getString("phrase-selected",initial) }.getOrNull() ?: initial
+        val requested=runCatching { prefs.getString("phrase-selected","") }.getOrNull() ?: ""
         return resolve(requested)
     }
     fun select(phrase: Phrase) {

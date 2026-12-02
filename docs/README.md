@@ -1,14 +1,12 @@
-# 当前文档索引
+# 文档索引
 
-发布主线：`main`。版本以 Gradle 为准；长期规则见 [AGENTS.md](../AGENTS.md)，操作步骤见 [构建/变体/签名](build-variants.md)。
+主线发布分支为 `main`，版本号以 `app/build.gradle.kts` 为准。
 
-- [UI 设计系统与迁移状态](../DESIGN_SYSTEM.md)
-
-- [本轮整合方案：曲包导入、曲包库、连续练习](曲包库与连续练习-整合实施方案.md) — P0 / P1 已实现；P2 文件夹发现暂不启用
-- [本地三文件曲包 v2](song-package-v2.md) — 当前曲包制作指南
-- [构建/变体/签名](build-variants.md)
-- [来源与许可](来源与许可.md)
-- [旧 v1 协议、夹具与兼容资料](../contracts/song-package/v1/README.md)
-- [入口与开发规则](../README.md)、[AGENTS.md](../AGENTS.md)
-
-旧版本按阶段命名的方案 Markdown、UI 截图和验证快照已从当前文件树清理；如需追溯，以 Git 历史中的对应提交为准，不作为当前实现指令。
+- [项目总览](../README.md) — 入口结构与常用验证命令
+- [开发维护规范](../AGENTS.md) — 架构基线、曲包协议与发布流
+- [UI 设计系统](../DESIGN_SYSTEM.md) — 主题令牌、共享组件与四条 UI 底线
+- [变更与调整日志](../CHANGELOG.md) — 版本与工程规范调整留痕
+- [构建、变体与签名](build-variants.md) — 本地构建、正式证书与 GitHub Actions 自动发包
+- [三文件曲包 v2 指南](song-package-v2.md) — 曲包结构、打包与伴奏主轨静音扩展
+- [素材来源与许可](来源与许可.md) — 第三方库、音源与内置素材许可清单
+- [v1 兼容协议与夹具说明](../contracts/song-package/v1/README.md) — 供解析器回归测试与旧包兼容参考

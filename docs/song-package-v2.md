@@ -1,4 +1,4 @@
-# 本地三文件曲包
+# 本地三文件曲包（v2）
 
 准备同一目录下的 `manifest.json`、`score.json`、`practices.json`，然后运行：
 
@@ -7,9 +7,11 @@ python -m pip install -r scripts/song_package/requirements.txt
 python scripts/song-package.py build --input my-song --output my-song.gpractice
 ```
 
-成品文件名统一为 `<name>.gpractice`，制包时直接写入该路径。**不要**额外追加 `.zip`，也无需下载后去掉 `.zip` 或重命名。`.gpractice` 内部依然是 ZIP_DEFLATED 压缩容器，根目录恰好只有 UTF-8 的 `manifest.json`、`score.json`、`practices.json`，不套子文件夹。
+成品文件名统一为 `<name>.gpractice`，制包时直接写入该路径，不额外追加 `.zip`。`.gpractice` 内部为 `ZIP_DEFLATED` 压缩容器，根目录平放 UTF-8 的 `manifest.json`、`score.json`、`practices.json`，不套子文件夹。
 
-`manifest.json` 使用以下外壳，乐谱仍沿用 scoreSchemaVersion 1：
+## `manifest.json` 示例
+
+乐谱主体仍沿用 `scoreSchemaVersion 1`：
 
 ```json
 {
@@ -22,18 +24,21 @@ python scripts/song-package.py build --input my-song --output my-song.gpractice
 }
 ```
 
-- 不使用 review、provenance、files 或 requires。App 统一走三文件读取路径，旧五文件包忽略冗余元数据。批量转换：`python scripts/convert-song-packages-v2.py 旧包目录 --output-dir 新包目录`。
-- 作者输入可省略 MIDI、可精确推导的常规/附点 written、空的可选集合、速度和练习坐标 offset。无速度时用 120 BPM，end.offset 缺省为目标小节末尾。
-- 已写 MIDI/时值/技法仍按音乐事实检查。编辑作者目录时可以一直省略 MIDI，由 build 重新计算。
-- 确定的空拍补为休止；不猜三连音等连音组的写法。build 输出三文件 ZIP，并打印默认速度和补休止位置。
-- 改谱后直接再次 build，同一输出文件会更新。导入同 packageId、同 revision 或较低 revision 都会激活新内容。
-- 内容历史按整包哈希分开保存，可用现有回退按钮恢复上次内容；已开始的播放会话继续使用原数据。
+## 编写与导入规则
 
-验证只覆盖制包、导入、编译与历史恢复主流程，不新增单元测试。播放内核、AlphaTab、节拍器和设置存储保持现有实现。
+- **极简三文件**：不再使用旧 v1 的 `review`、`provenance`、`files`、`requires`。App 统一按三文件读取，导入外部旧五文件包时自动忽略冗余审核字段。批量转换旧包：
+  `python scripts/convert-song-packages-v2.py <旧包目录> --output-dir <新包目录>`
+- **自动推导与校验**：作者输入可省略 MIDI、可精确推导的常规/附点 `written`、空的可选集合、速度与练习坐标 `offset`（无速度默认 120 BPM，`end.offset` 缺省为目标小节末尾）。已写字段仍按乐理事实严格校验；确定的空拍自动补休止，不猜测连音组写法。
+- **更新与历史恢复**：改谱后重新 `build` 即可覆盖输出；导入同 `packageId`（无论同修订或新修订）均可激活新内容。曲库按整包哈希保留修订历史，可通过管理界面的回退按钮恢复旧版；已开始的播放会话不受后台切换影响。
 
-伴奏曲包可在 practices.json 根对象的既有扩展区中写
-`"extensions": {"playback.mute-main-track": "true"}`。
-`mainTrackId` 仍指定唯一显示 TAB 和指板提示的主轨，`mixTrackIds` 包含主轨及所有伴奏轨。
-仅主轨静音，伴奏使用现有音乐音量；播放、暂停、速度和循环仍由同一个播放器控制。
-省略该扩展时保持原来的全部参与轨道发声行为，无新增界面控件或音量设置。
-扩展区沿用三文件协议；主轨静音需 App 1.4.9 / 119 或以上。
+## 伴奏曲包扩展：主轨静音
+
+伴奏曲包可在 `practices.json` 根对象的 `extensions` 中声明：
+
+```json
+"extensions": {"playback.mute-main-track": "true"}
+```
+
+- `mainTrackId` 仍指定唯一显示 TAB 和指板提示的主轨，`mixTrackIds` 包含主轨及所有伴奏轨。
+- 启用后仅静音主轨，伴奏沿用现有音乐音量；播放、暂停、速度与循环由同一播放器统一控制。
+- 省略该扩展时保持所有参与轨道正常发声（要求 App `1.4.9` / `versionCode 119` 及以上）。

@@ -39,25 +39,6 @@ android {
             isShrinkResources = false
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("official")
         }
-        create("compare") {
-            initWith(getByName("release"))
-            signingConfig = null
-            applicationIdSuffix = ".compare"
-            versionNameSuffix = "-compare"
-            manifestPlaceholders["appLabel"] = "吉他练习·对照"
-            isDebuggable = false
-            matchingFallbacks += "release"
-        }
-        create("standalone") {
-            initWith(getByName("release"))
-            signingConfig = null
-            applicationIdSuffix = ".standalone"
-            versionNameSuffix = "-standalone"
-            manifestPlaceholders["appLabel"] = "吉他练习·新版"
-            isDebuggable = false
-            matchingFallbacks += "release"
-        }
-
     }
     applicationVariants.all {
         if (buildType.name == "release") outputs.all {

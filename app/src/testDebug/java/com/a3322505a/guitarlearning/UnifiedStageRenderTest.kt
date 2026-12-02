@@ -41,11 +41,11 @@ class UnifiedStageRenderTest {
             compose.onAllNodesWithTag("practice-library-ready").fetchSemanticsNodes().isNotEmpty()
         }
     }
-    private fun selectDaily(): LibraryPractice {
+    private fun selectShayou(): LibraryPractice {
         val practice = packageCards(SongTestLibrary.repository.snapshot)
-            .single { it.id == "local.daily-practice" }.practices.first()
-        compose.onNodeWithTag("library-list").performScrollToKey("local.daily-practice")
-        compose.onNodeWithTag("package-local.daily-practice").performScrollTo().performClick()
+            .single { it.id == "local.shayou" }.practices.first()
+        compose.onNodeWithTag("library-list").performScrollToKey("local.shayou")
+        compose.onNodeWithTag("package-local.shayou").performScrollTo().performClick()
         compose.onNodeWithTag("practice-${practice.key.encoded}").performScrollTo().performClick()
         compose.waitUntil(45000) {
             runCatching { compose.onNodeWithTag("play-button").assertIsEnabled() }.isSuccess
@@ -56,7 +56,7 @@ class UnifiedStageRenderTest {
         val view = compose.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        File("../.local/unified-stage/$name.png").apply {
+        File("build/reports/unified-stage/$name.png").apply {
             parentFile!!.mkdirs(); outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         bitmap.recycle()
@@ -83,17 +83,18 @@ class UnifiedStageRenderTest {
     }
     @Test fun packageSelectionTitleMenuAndBackUseTheSamePracticeIdentities() {
         start()
-        val first = packageCards(SongTestLibrary.repository.snapshot).single { it.id == "local.daily-practice" }.practices.first()
-        compose.onNodeWithTag("favorite-local.daily-practice").performScrollTo().performClick()
+        val first = packageCards(SongTestLibrary.repository.snapshot).single { it.id == "local.shayou" }.practices.first()
+        compose.onNodeWithTag("library-list").performScrollToKey("local.shayou")
+        compose.onNodeWithTag("favorite-local.shayou").performScrollTo().performClick()
         compose.onNodeWithTag("practice-${first.key.encoded}").assertDoesNotExist() // favorite must not expand the row
-        selectDaily()
+        selectShayou()
         compose.onNodeWithTag("package-library").assertDoesNotExist()
         val backBounds = compose.onNodeWithTag("back-to-library").fetchSemanticsNode().boundsInRoot
         val previousBounds = compose.onNodeWithTag("previous-practice").fetchSemanticsNode().boundsInRoot
         assertTrue(backBounds.toString(), backBounds.bottom <= previousBounds.top)
         compose.onNodeWithTag("practice-title").performClick()
         compose.onNodeWithTag("practice-menu").assertIsDisplayed()
-        val other = packageCards(SongTestLibrary.repository.snapshot).single { it.id == "local.daily-practice" }.practices[1]
+        val other = packageCards(SongTestLibrary.repository.snapshot).single { it.id == "local.shayou" }.practices[1]
         compose.onNodeWithTag("switch-${other.key.encoded}").performScrollTo().performClick()
         compose.waitUntil(45000) { runCatching { compose.onNodeWithTag("practice-title").assertTextContains(other.title, substring = true) }.isSuccess }
         compose.onNodeWithTag("back-to-library").performClick()
@@ -108,7 +109,7 @@ class UnifiedStageRenderTest {
         compose.waitUntil(45000) { runCatching { compose.onNodeWithTag("practice-title").assertTextContains(other.title, substring = true) }.isSuccess }
     }
     @Test fun bpmPlayPauseLoopAndMetronomeReachTheExistingPlaybackContract() {
-        start(); selectDaily(); assertFourControls()
+        start(); selectShayou(); assertFourControls()
         compose.onNodeWithTag("tempo-button").performClick()
         compose.onNodeWithTag("tempo-step-5").performClick()
         compose.onNodeWithText("完成").performClick()
@@ -121,7 +122,7 @@ class UnifiedStageRenderTest {
             assertEquals(0, player.session!!.repeats)
             val session = player.session!!
             val effectiveBpm = if (session.sourceTempo) (TempoControl.sourceBpm(session.sequence) * session.tempoMultiplier).roundToInt() else session.bpm
-            assertEquals(87, effectiveBpm)
+            assertEquals(65, effectiveBpm)
             assertEquals(BarRange(0, player.session!!.sequence.barCount - 1), player.session!!.range)
             assertFalse(player.click)
         }
@@ -131,7 +132,7 @@ class UnifiedStageRenderTest {
         compose.runOnIdle { assertEquals(Phase.PLAYING, player.progress.phase) }
     }
     @Test fun phoneLargeTextKeepsTheScoreLargestAndControlsOnOneRow() {
-        start(1.5f); selectDaily(); assertFourControls()
+        start(1.5f); selectShayou(); assertFourControls()
         val board = compose.onNodeWithTag("stage-fretboard").fetchSemanticsNode().boundsInRoot
         val score = compose.onNodeWithTag("score-viewport").fetchSemanticsNode().boundsInRoot
         assertTrue(score.top >= board.bottom)
@@ -140,7 +141,7 @@ class UnifiedStageRenderTest {
         capture("phone-360-large-text")
     }
     @Test fun cursorOffsetCanBeEditedDuringPlaybackWithoutInvalidatingTheSession() {
-        start(); selectDaily()
+        start(); selectShayou()
         compose.onNodeWithTag("play-button").performClick()
         val session=compose.runOnIdle { player.session }
         compose.onNodeWithTag("tempo-button").performClick()
@@ -161,7 +162,7 @@ class UnifiedStageRenderTest {
         assertFourControls()
     }
     @Test fun volumeAndLoopCanBeAdjustedDuringPlaybackWithoutInvalidatingTheSession() {
-        start(); selectDaily()
+        start(); selectShayou()
         compose.onNodeWithTag("play-button").performClick()
         val session = compose.runOnIdle { player.session }
         compose.onNodeWithTag("volume-button").performClick()
@@ -200,14 +201,14 @@ class UnifiedStageRenderTest {
     }
     @Test @Config(qualifiers = "w412dp-h892dp-mdpi")
     fun portrait412KeepsTheBoardAboveTheActualScoreSlot() {
-        start(); selectDaily(); assertFourControls(); capture("phone-412-mint")
+        start(); selectShayou(); assertFourControls(); capture("phone-412-mint")
         val board = compose.onNodeWithTag("stage-fretboard").fetchSemanticsNode().boundsInRoot
         val score = compose.onNodeWithTag("score-viewport").fetchSemanticsNode().boundsInRoot
         assertTrue(score.height > board.height)
     }
     @Test @Config(qualifiers = "w794dp-h360dp-land-mdpi")
     fun shortLandscapeStartsFoldedAndGivesTheSpaceToTheScore() {
-        start(); selectDaily(); assertFourControls()
+        start(); selectShayou(); assertFourControls()
         compose.onNodeWithTag("fold-fretboard").assertContentDescriptionEquals("展开指板")
         val board = compose.onNodeWithTag("stage-fretboard").fetchSemanticsNode().boundsInRoot
         val score = compose.onNodeWithTag("score-viewport").fetchSemanticsNode().boundsInRoot
@@ -216,7 +217,7 @@ class UnifiedStageRenderTest {
     }
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun tabletFoldingExpandsTheScoreAndAllThreePalettesApplyToTheStage() {
-        start(); selectDaily(); assertFourControls()
+        start(); selectShayou(); assertFourControls()
         val before = compose.onNodeWithTag("score-viewport").fetchSemanticsNode().boundsInRoot
         val board = compose.onNodeWithTag("stage-fretboard").fetchSemanticsNode().boundsInRoot
         assertTrue(before.height > board.height)

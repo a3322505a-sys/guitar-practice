@@ -15,24 +15,27 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class BundledSongsTest {
-    @Test fun nativePackagesCompileAndPracticeSettingsSurviveReloadDisableAndRollback() {
+    @Test fun bundledV2PackagesCompileAndPracticeSettingsSurviveReloadDisableAndRollback() {
         val root = java.nio.file.Files.createTempDirectory("bundle-restart").toFile()
         val repo = SongTestLibrary.repository(root)
         val library = repo.reload()
         assertTrue(library.diagnostics.toString(), library.diagnostics.isEmpty())
-        assertTrue(library.packages.map { it.identity.packageId }.toSet().containsAll(setOf("local.teaching-native", "local.daily-practice", "local.demo-c", "local.demo-capo", "local.demo-rock")))
+        assertEquals(13, library.packages.size)
+        assertTrue(library.packages.map { it.identity.packageId }.toSet().containsAll(setOf(
+            "local.mozart", "local.shayou", "personal.jpop-chords-20261103", "local.tsukiusagi.condensed-ensemble"
+        )))
         assertFalse(library.aliases.keys.any { it.startsWith("SB-") || it.startsWith("K265-") })
-        val selected = repo.resolve(PracticeKey("local.daily-practice", "DP-03-basic").encoded)
+        val selected = repo.resolve(PracticeKey("local.shayou", "SHA-INTRO").encoded)
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("bundle-settings", Context.MODE_PRIVATE)
         prefs.edit().clear().commit()
         val store = PhraseSettingsStore(prefs, repo::named)
-        store.select(selected); store.save(selected, 73, 8, BarRange(2, 3))
+        store.select(selected); store.save(selected, 73, 8, BarRange(1, 2))
         val reloaded = SongTestLibrary.repository(root).also { it.reload() }
         val restored = PhraseSettingsStore(prefs, reloaded::named)
         assertEquals(selected.id, restored.selected().id)
-        assertEquals(PhraseSettings(73, 8, BarRange(2, 3)), restored.load(reloaded.resolve(selected.id)))
-        val revision = repo.revisions("local.daily-practice").single()
-        repo.disable("local.daily-practice")
+        assertEquals(PhraseSettings(73, 8, BarRange(1, 2)), restored.load(reloaded.resolve(selected.id)))
+        val revision = repo.revisions("local.shayou").single()
+        repo.disable("local.shayou")
         assertEquals(selected.id, store.selected().id)
         assertTrue(store.selected().unprepared)
         assertTrue(runCatching { repo.resolve(selected.id) }.isFailure)

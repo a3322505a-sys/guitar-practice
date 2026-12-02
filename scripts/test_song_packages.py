@@ -124,18 +124,22 @@ class PackageTests(unittest.TestCase):
             a,b=Path(temporary)/"a.gpractice",Path(temporary)/"b.gpractice"
             self.assertEqual(write_zip(self.payloads,a),write_zip(self.payloads,b))
             with self.assertRaises(Blocked): write_zip(self.payloads,a)
-    def test_bundled_content_matches_independent_source_facts(self):
-        import importlib.util
-        spec=importlib.util.spec_from_file_location("bundled_audit",CONTRACT.parents[2]/"scripts/verify-bundled-songs.py")
-        audit=importlib.util.module_from_spec(spec);spec.loader.exec_module(audit)
-        self.assertEqual(5,len(audit.audit()))
-    def test_native_teaching_completeness_and_real_demo_prerequisites(self):
-        import importlib.util
-        spec=importlib.util.spec_from_file_location('native',CONTRACT.parents[2]/'scripts/audit-native-teaching.py')
-        module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-        report=module.audit()
-        self.assertEqual(5,len(report))
-        self.assertEqual(0,sum(r['missing'] for r in report))
-        self.assertEqual(8,sum(r['adjacentJoins'] for r in report))
+    def test_bundled_v2_packages_valid(self):
+        pkg_dir=CONTRACT.parents[2]/"app/src/main/assets/song-packages"
+        files=sorted(pkg_dir.glob("*.gpractice"))
+        self.assertGreater(len(files),0)
+        seen=set()
+        for path in files:
+            payloads=read_container(path)
+            self.assertEqual(set(CORE_FILES),set(payloads.keys()),path.name)
+            roots=validate_payloads(payloads)
+            manifest=roots["manifest.json"]
+            self.assertEqual(2,manifest["formatVersion"]["major"],path.name)
+            pid=manifest["packageId"]
+            self.assertNotIn(pid,seen,f"Duplicate bundled packageId: {pid}")
+            seen.add(pid)
+            for practice in roots["practices.json"]["practices"]:
+                summary=compile_summary(roots["score.json"],practice)
+                self.assertGreater(len(summary["notes"]),0,f"{path.name}:{practice['id']}")
 
 if __name__=="__main__": unittest.main(verbosity=2)
