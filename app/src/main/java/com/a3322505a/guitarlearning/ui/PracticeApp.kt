@@ -84,6 +84,7 @@ internal fun PracticeWorkbench(
     var click by rememberSaveable { mutableStateOf(preferences.getBoolean("click", true)) }
     var preparationError by remember { mutableStateOf("") }
     var mix by remember { mutableStateOf(PlaybackMix.load(preferences)) }
+    var countInMode by remember { mutableStateOf(CountInMode.load(preferences)) }
     val revision = snapshot.packages.firstOrNull { pkg ->
         snapshot.packagePractices[pkg.identity.packageId].orEmpty().any { it.key.encoded == phraseId }
     }?.identity
@@ -135,6 +136,7 @@ internal fun PracticeWorkbench(
     SideEffect {
         player.guitar = true; player.click = click; player.setMix(mix)
         nativePlayer?.cursorOffsetMs = cursorOffsetMs
+        nativePlayer?.countInMode = countInMode
     }
     val activity = LocalActivity.current
     LaunchedEffect(activity) { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
@@ -312,6 +314,12 @@ internal fun PracticeWorkbench(
                         updated.save(preferences)
                     },
                     onClose = { volumeOpen = false },
+                    countInMode = countInMode,
+                    onCountInMode = { updated ->
+                        countInMode = updated
+                        nativePlayer?.countInMode = updated
+                        updated.save(preferences)
+                    },
                 )
             }
         }

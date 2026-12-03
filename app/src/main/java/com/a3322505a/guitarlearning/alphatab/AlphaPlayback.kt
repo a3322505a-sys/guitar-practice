@@ -231,11 +231,13 @@ class AlphaPlayback(context: Context) : PracticePlayback {
     private var lastNativeBeatOrdinal = 0
     private var entryFlashEndTick = 0.0
     private var entryFlashEndUptimeMs = 0L
+    var countInMode: CountInMode = CountInMode.DEFAULT
     private data class MidiLoadKey(
         val score: Score,
         val sourceTempo: Boolean,
         val fixedBpm: Int,
         val tempoScale: Double,
+        val countInMode: CountInMode,
     )
     private var loadedMidiKey: MidiLoadKey? = null
     private var pendingMidiKey: MidiLoadKey? = null
@@ -253,18 +255,23 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         activeCountInPlan = null
         lastNativeBeatOrdinal = 0
     }
-    private fun planForEntry(plan: PerformancePlan?, masterBar: MasterBar, entryVisit: Int): CountInPlan {
+    private fun planForEntry(
+        plan: PerformancePlan?,
+        masterBar: MasterBar,
+        entryVisit: Int,
+        mode: CountInMode = countInMode,
+    ): CountInPlan {
         val visit = plan?.visits?.getOrNull(entryVisit)
         if (visit != null) {
             val leadIn = if (entryVisit == 0) CountInPlan.leadInForFirstVisit(plan) else Q.ZERO
-            return CountInPlan.forMeter(visit.measure.meter, leadIn)
+            return CountInPlan.forMeter(visit.measure.meter, leadIn, mode)
         }
         val meter = Meter(
             masterBar.timeSignatureNumerator.toInt().coerceAtLeast(1),
             masterBar.timeSignatureDenominator.toInt().coerceAtLeast(1),
             emptyList(),
         )
-        return CountInPlan.forMeter(meter)
+        return CountInPlan.forMeter(meter, Q.ZERO, mode)
     }
     private data class FocusContext(val sequence: Sequence, val bpm: Int, val repeats: Int, val range: BarRange,
         val sourceTempo: Boolean, val multiplier: Double)
@@ -455,7 +462,7 @@ class AlphaPlayback(context: Context) : PracticePlayback {
             Log.i("AlphaPractice", "midiLoad=$midiLoads")
             val current = score
             if (current != null && engineHost.score === current) {
-                AlphaScoreAdapter.adaptMidi(current, midi)
+                AlphaScoreAdapter.adaptMidi(current, midi, pendingMidiKey?.countInMode ?: countInMode)
                 val projected = EngineProjection.fromMidi(current, midi, engineHost.tickCache!!.masterBars.toList())
                 val displayMap = CursorTempoMap(midi)
                 ui {
@@ -616,7 +623,7 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         selectedTrack = value.tracks.firstOrNull { it.index.toInt() == trackIndex } ?: value.tracks.first()
         projection = null; cursorTempoMap = null; sourceTempoMap = null; ready = false; loading = false; error = ""; rendered = false
         loadedMidiKey = null
-        pendingMidiKey = MidiLoadKey(value, true, 0, 1.0)
+        pendingMidiKey = MidiLoadKey(value, true, 0, 1.0, countInMode)
         currentTick = 0.0; currentVisit = 0; positions = emptyList()
         resetCountInVisual()
         host?.resetScrollPosition()
@@ -669,6 +676,12 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         val h = host ?: return
         val visits = projection?.visits ?: return
         if (!ready || s.range.first !in visits.indices || s.range.last !in visits.indices) return
+        if (loadedMidiKey?.countInMode != countInMode) {
+            val savedRound = round
+            startVisits(s.range.first, s.range.last, s.repeats, true, s.sourceTempo, s.bpm, s.tempoMultiplier, s.range.first)
+            round = savedRound
+            return
+        }
         val entryVisit = s.range.first
         val plan = s.sequence.performance
         val countInPlan = planForEntry(plan, visits[entryVisit].masterBar, entryVisit)
@@ -720,7 +733,7 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         }
         val engineSpeed = TempoControl.engineSpeed(speed)
         val tempoScale = speed / engineSpeed
-        val desiredKey = MidiLoadKey(model, sourceTempo, if (sourceTempo) 0 else bpm, tempoScale)
+        val desiredKey = MidiLoadKey(model, sourceTempo, if (sourceTempo) 0 else bpm, tempoScale, countInMode)
         stopDisplayCursor()
         focus = null; focusNoteIds = emptySet()
         callbackEpoch++

@@ -42,3 +42,16 @@ python scripts/song-package.py build --input my-song --output my-song.gpractice
 - `mainTrackId` 仍指定唯一显示 TAB 和指板提示的主轨，`mixTrackIds` 包含主轨及所有伴奏轨。
 - 启用后仅静音主轨，伴奏沿用现有音乐音量；播放、暂停、速度与循环由同一播放器统一控制。
 - 省略该扩展时保持所有参与轨道正常发声（要求 App `1.4.9` / `versionCode 119` 及以上）。
+
+## 曲库分类扩展：`library.category`
+
+曲包可在 `manifest.json` 根对象的 `extensions` 中显式声明曲库分类：
+
+```json
+"extensions": {"library.category": "song"}
+```
+
+- 可选值为 `"song"`（歌曲）或 `"teaching"`（教学）。
+- 曲库筛选优先读取 `library.category`，确保附带技巧说明的歌曲仍归入「歌曲」、无 `teaching` 字段的纯音阶基本功仍归入「教学」。
+- 未声明该字段的外部旧包继续按 `practices.json` 的 `lesson` / `teaching` 元数据自动回退推断。
+

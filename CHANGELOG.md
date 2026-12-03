@@ -4,6 +4,35 @@
 
 ---
 
+## 2026-12-02 · 曲库命名与分类理顺、网盘曲包同步及 2/4 拍预备拍切换（v1.4.16）
+
+### 调整原因
+1. 既有曲包 `display.title` 与文件名混杂版本号、小节数、修复说明等过程后缀；曲库「教学 / 歌曲」筛选完全依赖 `practices.json` 是否含 `lesson` / `teaching` 字段，导致附带演奏技巧说明的歌曲被错归入「教学」，而纯音阶基本功曲包被错归入「歌曲」。
+2. Google Drive【曲包】根目录存在重复上传副本、旧版 r9 与两首新包协议校验报错（泛音空弦/MIDI 与推弦曲线时间重复/越界），且《太阳》尾奏含 `AlphaScoreAdapter` 暂不支持的渐变速度。
+3. 预备拍原先对 4/4 拍固定倒数 4 拍，快速起练短句时缺少 2 拍精简倒数选项。
+
+### 具体改动
+1. **统一命名与预装曲库升级（20 首：16 歌曲 + 4 教学）**：
+   - 全量规范 `app/src/main/assets/song-packages/*.gpractice` 为干净的 `kebab-case.gpractice` 文件名，清理 `display.title` 过程后缀并将作者/编配/调弦信息归入 `display.author`，同步递增各包 `revision` 以便旧机无缝覆盖升级。
+   - 按确认方案移除旧版 C 调 32 小节《卡农》试听版，收录《卡农（Drop D 指弹版）》，并将《小星星变奏曲（K.265）》升级为网盘 r10 完整版（主题 + 第一变奏，48 小节 8 练）。
+   - 收录网盘新增的《单相思（カタオモイ）》、《太阳（太陽）》（尾奏 1 拍 80→60 BPM 渐慢改为 4 级十六分阶梯速度以适配 AlphaTab 播放）、《Rewrite（前奏）》以及两套 A 小调五声音阶基本功训练。
+   - 按乐理修复并收录两首报错新包：《Imprisoned XII》（修正 6 处自然泛音空弦 `fret=0`/`midi=soundMidi` 及 1 处推弦重复采样点）、《ただ君に晴れ》（修正 11 处推弦曲线采样点重复/越界及第 80–81 小节跨段延音 `tie-33` 边界策略）。
+2. **彻底理顺「教学 / 歌曲」分类**：
+   - 在全部预装包 `manifest.json -> extensions` 写入显式 `"library.category": "song" | "teaching"`；`SongReader` / `SongPackage` / `SongRepository` 读取并缓存该字段，`PackageLibrary.kt` 优先采用显式分类，外部未声明旧包仍回退原 `lesson`/`teaching` 推断逻辑。
+3. **预备拍支持「2 拍 / 4 拍」切换**：
+   - 新增 `CountInMode`（`TWO_BEATS` / `FOUR_BEATS`，默认 `FOUR_BEATS`）并持久化至 `SharedPreferences`；在右上角音量与预备拍弹窗（`VolumeSheet`）新增两段切换控件，底部四主控布局不变。
+   - 将 `CountInMode` 贯穿 `CountInPlan`、`AlphaScoreAdapter.adaptMidi`、`AlphaPlayback.MidiLoadKey` 与 `StageCountInCue`；选择「2 拍」时所有拍号固定给 2 拍基础倒数，弱起小节自动补齐前置拍位以保证入拍网格准确。
+4. **Google Drive【曲包】同步与版本递增**：
+   - 将网盘重复副本及旧版 `mozart-k265-theme-variation1-r9.gpractice.zip` 移入回收站，原地更新并重命名全部 20 份 `.gpractice` 及 `曲包清单.md` 与仓库保持一致。
+   - `app/build.gradle.kts` 递增版本至 `1.4.16`（`versionCode = 126`），同步更新 Python/Android 单元测试。
+
+### 预期效果
+- 曲库列表名称清爽统一，「歌曲（16）」与「教学（4）」分类 100% 准确且不丢失歌曲内演奏技巧说明。
+- 练琴时可一键切换 2 拍 / 4 拍预备拍并跨重启持久化，弱起与循环段落均与音频倒数及上方逐拍提示严格对齐。
+- Google Drive【曲包】目录无重复/失效文件，与仓库预装包逐字节同步。
+
+---
+
 ## 2026-12-02 · 重构 AGENTS.md 为快速定位与接手指南
 
 ### 调整原因

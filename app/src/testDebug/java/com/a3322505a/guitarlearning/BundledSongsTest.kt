@@ -20,9 +20,11 @@ class BundledSongsTest {
         val repo = SongTestLibrary.repository(root)
         val library = repo.reload()
         assertTrue(library.diagnostics.toString(), library.diagnostics.isEmpty())
-        assertEquals(13, library.packages.size)
+        assertEquals(20, library.packages.size)
         assertTrue(library.packages.map { it.identity.packageId }.toSet().containsAll(setOf(
-            "local.mozart", "local.shayou", "personal.jpop-chords-20261103", "local.tsukiusagi.condensed-ensemble"
+            "local.mozart", "local.shayou", "personal.jpop-chords-20261103", "local.tsukiusagi.condensed-ensemble",
+            "user.canon-drop-d.fingerstyle-60", "local.imprisoned-xii-lead-gp", "local.tada-kimi-ni-hare-lead-gp",
+            "local.am-pentatonic-daily-six-drills"
         )))
         assertFalse(library.aliases.keys.any { it.startsWith("SB-") || it.startsWith("K265-") })
         val selected = repo.resolve(PracticeKey("local.shayou", "SHA-INTRO").encoded)

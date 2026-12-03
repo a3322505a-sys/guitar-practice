@@ -153,8 +153,8 @@ class PlaybackTempoTest {
         auditTimeline(plan, listOf(30, 60, 90))
     }
     @Test fun sampledPackagesKeepCorrectTimeAcrossTempoChangesRestsAndPolyphony() {
-        val samples = listOf("doraemon-no-uta-v4" to "doraemon-full", "isana-v1" to "isana-complete",
-            "tsukiusagi-ensemble-v3" to "complete", "your-trip-v3" to "YT-GROOVE")
+        val samples = listOf("doraemon-no-uta" to "doraemon-full", "isana" to "isana-complete",
+            "mawaru-sora-usagi" to "complete", "your-trip" to "YT-GROOVE", "taiyou" to "outro")
         samples.forEach { (file, id) ->
             val song = SongReader(SongTestLibrary.schema()).read(File(SongTestLibrary.assets, "$file.gpractice").readBytes())
             val plan = PracticeCompiler.compile(song.score, song.practices.first { it.id == id })

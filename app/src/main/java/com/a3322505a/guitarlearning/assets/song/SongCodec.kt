@@ -24,7 +24,7 @@ data class PackageIdentity(val packageId: String, val revision: Int, val digest:
 data class SongPackage(val identity: PackageIdentity, val title: String, val author: String, val summary: String,
     val score: ScoreDocument, val practices: List<PracticeSpec>, val aliases: Map<String,String>,
     val requires: Set<String>, val warnings: List<String>, val sourceDescription: String,
-    val files: Map<String,ByteArray>)
+    val files: Map<String,ByteArray>, val libraryCategory: String? = null)
 
 object SongCodec {
     private fun condition(value: Any?): VisitCondition? = value?.objectValue()?.let { c ->

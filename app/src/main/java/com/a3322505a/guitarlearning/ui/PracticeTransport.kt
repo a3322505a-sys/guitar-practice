@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.a3322505a.guitarlearning.alphatab.AlphaPlayback
+import com.a3322505a.guitarlearning.alphatab.CountInMode
 import com.a3322505a.guitarlearning.audio.Phase
 import com.a3322505a.guitarlearning.audio.PlaybackMix
 import kotlin.math.roundToInt
@@ -138,11 +139,13 @@ internal fun VolumeSheet(
     mix: PlaybackMix,
     onMix: (PlaybackMix) -> Unit,
     onClose: () -> Unit,
+    countInMode: CountInMode = CountInMode.DEFAULT,
+    onCountInMode: (CountInMode) -> Unit = {},
 ) {
     val musicPct = (mix.music.coerceIn(0.0, 1.0) * 100).roundToInt()
     val effectiveMetronome = if (mix.metronome <= 0.0) 1.0 else mix.metronome.coerceIn(0.20, 1.0)
     val metronomePct = (effectiveMetronome * 100).roundToInt()
-    AppDialog("音量", onClose, Modifier.testTag("volume-popup")) {
+    AppDialog("音量与预备拍", onClose, Modifier.testTag("volume-popup")) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -191,9 +194,49 @@ internal fun VolumeSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = PracticeSkin.colors.textSecondary,
             )
+            HorizontalDivider(color = PracticeSkin.colors.borderSubtle)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("预备拍", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    countInMode.label,
+                    modifier = Modifier.testTag("count-in-mode-value"),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = PracticeSkin.colors.primaryText,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    CountInMode.TWO_BEATS to "count-in-mode-2",
+                    CountInMode.FOUR_BEATS to "count-in-mode-4",
+                ).forEach { (mode, tag) ->
+                    val isSelected = countInMode == mode
+                    AppButton(
+                        text = mode.label,
+                        onClick = { onCountInMode(mode) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag(tag)
+                            .semantics { selected = isSelected },
+                        size = AppButtonSize.Sm,
+                        style = if (isSelected) AppButtonStyle.Primary else AppButtonStyle.Secondary,
+                    )
+                }
+            }
+            Text(
+                "默认按拍号预备（4/4 为 4 拍）；选 2 拍时固定倒数 2 拍，弱起小节自动补齐前置拍位。",
+                style = MaterialTheme.typography.bodySmall,
+                color = PracticeSkin.colors.textSecondary,
+            )
             AppButton(
                 "恢复默认",
-                { onMix(PlaybackMix(1.0, 1.0)) },
+                {
+                    onMix(PlaybackMix(1.0, 1.0))
+                    onCountInMode(CountInMode.DEFAULT)
+                },
                 Modifier.testTag("volume-reset"),
                 size = AppButtonSize.Sm,
                 style = AppButtonStyle.Quiet,
@@ -248,6 +291,11 @@ internal fun StageCountInCue(
     val isLeadInBar = barBeats.firstOrNull()?.isLeadIn == true
     val hasTwoBaseBars = plan.beats.any { !it.isLeadIn && it.barIndex == 1 }
     val barSize = barBeats.firstOrNull()?.barSize ?: plan.meter.numerator.coerceAtLeast(1)
+    val barGroupStarts = if (!isLeadInBar && plan.mode == CountInMode.TWO_BEATS) {
+        setOf(1)
+    } else {
+        plan.groupStarts
+    }
     val label = when {
         isLeadInBar -> "弱起 · 第${plan.entrySlotInBar}拍进"
         hasTwoBaseBars -> "预备 ${activeBarIndex + 1}/2"
@@ -284,14 +332,14 @@ internal fun StageCountInCue(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 for (slot in 1..barSize) {
-                    if (slot > 1 && slot in plan.groupStarts) {
+                    if (slot > 1 && slot in barGroupStarts) {
                         Spacer(Modifier.width(4.dp).testTag("count-in-group-gap-$slot"))
                     }
                     val isEntrySlot = isLeadInBar && slot == plan.entrySlotInBar
                     val isCurrent = activeBeat != null && slot == activeBeat.displayNumber
                     val isPast = activeBeat != null && slot < activeBeat.displayNumber
                     val isFinal = isCurrent && activeBeat?.isFinalBeat == true
-                    val isAccent = slot in plan.groupStarts
+                    val isAccent = slot in barGroupStarts
                     val scale by animateFloatAsState(
                         targetValue = if (isCurrent) (if (isFinal) 1.18f else 1.08f) else 1f,
                         animationSpec = tween(durationMillis = 120),

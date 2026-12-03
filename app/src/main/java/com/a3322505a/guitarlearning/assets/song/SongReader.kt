@@ -83,9 +83,11 @@ class SongReader(private val schema: SongSchema) {
         }
         warnings+="使用既有吉他采样；泛音、推弦、连奏、揉弦和摇把的音色为采样近似。"
         val display=manifest["display"].objectValue()
+        val libraryCategory=manifest["extensions"]?.objectValue()?.get("library.category")?.textValue()
+            ?.takeIf { it=="song" || it=="teaching" }
         return SongPackage(PackageIdentity(packageId,manifest.i("revision"),sha256(bytes)),display.s("title"),
             display.s("author"),display.s("summary"),score,practices,aliases,derived,warnings.distinct(),
-            "本地曲包",files.filterKeys { it in SongLimits.CORE })
+            "本地曲包",files.filterKeys { it in SongLimits.CORE },libraryCategory)
     }
     private fun centralDirectory(bytes: ByteArray): List<String> {
         fun u16(at: Int)=(bytes[at].toInt() and 255) or ((bytes[at+1].toInt() and 255) shl 8)

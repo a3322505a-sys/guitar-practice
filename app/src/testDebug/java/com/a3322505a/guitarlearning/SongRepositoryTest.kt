@@ -174,7 +174,7 @@ class SongRepositoryTest {
         val store=PhraseSettingsStore(prefs,repo::named)
         assertEquals("S01",store.selected().id)
         assertTrue(store.selected().unprepared)
-        val file=File("src/main/assets/song-packages/shayou-v4.gpractice")
+        val file=File("src/main/assets/song-packages/shayou.gpractice")
         val source=reader().read(file.readBytes())
         repo.commit(repo.prepare(file.inputStream()))
         assertEquals("S01",store.selected().id)

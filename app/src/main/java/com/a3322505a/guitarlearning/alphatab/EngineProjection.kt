@@ -27,12 +27,12 @@ class EngineProjection(val visits: List<MasterBarTickLookup>, private val sounds
         return "第 $number 小节 · 第 $occurrence 次经过"
     }
     companion object {
-        fun generate(score: Score): Pair<MidiFile, EngineProjection> {
+        fun generate(score: Score, countInMode: CountInMode = CountInMode.DEFAULT): Pair<MidiFile, EngineProjection> {
             val midi = MidiFile()
             val generator = MidiFileGenerator(score, AlphaScoreAdapter.settings(), AlphaSynthMidiFileHandler(midi))
             generator.applyTranspositionPitches = false
             generator.generate()
-            AlphaScoreAdapter.adaptMidi(score, midi)
+            AlphaScoreAdapter.adaptMidi(score, midi, countInMode)
             return midi to fromMidi(score, midi, generator.tickLookup.masterBars.toList())
         }
         fun fromMidi(score: Score, midi: MidiFile, visits: List<MasterBarTickLookup>): EngineProjection {

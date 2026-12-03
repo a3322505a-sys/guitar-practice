@@ -15,7 +15,7 @@ import java.io.File
 import java.lang.reflect.Proxy
 
 /** Shipped synth + shipped font; the test output consumes real PCM synchronously. */
-internal class NativeSynthFixture(score: Score) : AutoCloseable {
+internal class NativeSynthFixture(score: Score, countInMode: CountInMode = CountInMode.DEFAULT) : AutoCloseable {
     private class Signal : IEventEmitter {
         private val listeners = mutableListOf<() -> Unit>()
         override fun on(value: () -> Unit): () -> Unit { listeners += value; return { off(value) } }
@@ -49,7 +49,7 @@ internal class NativeSynthFixture(score: Score) : AutoCloseable {
     } as ISynthOutput
     val engine = AlphaSynth(output, 100.0)
     init {
-        engine.loadMidiFile(EngineProjection.generate(score).first)
+        engine.loadMidiFile(EngineProjection.generate(score, countInMode).first)
         engine.loadSoundFont(Uint8Array(File("src/main/assets/sonivox.sf2").readBytes().asUByteArray()), false)
         engine.masterVolume = AlphaTone.MASTER
         engine.midiEventsPlayedFilter = alphaTab.collections.List(MidiEventType.AlphaTabMetronome, MidiEventType.NoteOn)

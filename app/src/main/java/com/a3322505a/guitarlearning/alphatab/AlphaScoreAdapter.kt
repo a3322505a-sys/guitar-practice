@@ -214,7 +214,7 @@ object AlphaScoreAdapter {
 
     /** Preserve accepted per-note gates/velocity in the MIDI about to enter the same synth.
      * GP files do not pass through this compatibility adapter. No audio clock is created. */
-    fun adaptMidi(score: Score, midi: alphaTab.midi.MidiFile) {
+    fun adaptMidi(score: Score, midi: alphaTab.midi.MidiFile, countInMode: CountInMode = CountInMode.DEFAULT) {
         val plan = sourcePlans[score] ?: return
         val tracks = plan.score.tracks.filter { it.id in plan.practice.mixTrackIds }
         val byPitch=plan.notes.groupBy { it.track.id to it.note.midi }
@@ -245,7 +245,7 @@ object AlphaScoreAdapter {
         val tsEvents = midi.tracks.flatMap { it.events.toList() }.filterIsInstance<TimeSignatureEvent>()
         tsEvents.forEach { event ->
             if (abs(event.tick) < 1e-6 && v0 != null) {
-                event.numerator = CountInPlan.midiNumeratorFor(v0.measure.meter, leadIn0).toDouble()
+                event.numerator = CountInPlan.midiNumeratorFor(v0.measure.meter, leadIn0, countInMode).toDouble()
             } else if (event.tick >= 1.0) {
                 val visitIndex = plan.visits.indexOfFirst {
                     it.start > Q.ZERO && abs(it.start.value() * 960.0 - event.tick) < 1e-6
@@ -253,7 +253,7 @@ object AlphaScoreAdapter {
                 if (visitIndex > 0) {
                     val visit = plan.visits[visitIndex]
                     val prev = plan.visits[visitIndex - 1]
-                    event.numerator = CountInPlan.midiNumeratorFor(visit.measure.meter, Q.ZERO).toDouble()
+                    event.numerator = CountInPlan.midiNumeratorFor(visit.measure.meter, Q.ZERO, countInMode).toDouble()
                     // Shift before the bar boundary with enough margin to precede MidiFileSequencer's
                     // final synthesis microbuffer when mainSeek(barStartTime) runs before count-in.
                     event.tick = preSeekSafeTick(event.tick, prev.duration.value() * 960.0, prev.measure.meter.denominator)
@@ -272,7 +272,7 @@ object AlphaScoreAdapter {
                     TimeSignatureEvent(
                         0.0,
                         targetTick,
-                        CountInPlan.midiNumeratorFor(v1.measure.meter, Q.ZERO).toDouble(),
+                        CountInPlan.midiNumeratorFor(v1.measure.meter, Q.ZERO, countInMode).toDouble(),
                         denominatorIndex(v1.measure.meter.denominator),
                         48.0,
                         8.0,

@@ -45,5 +45,38 @@ class PackageLibraryTest {
         assertTrue(cards(mixed).single().isTeaching)
         assertEquals(mixed, cards(mixed).single().practices)
         assertTrue(cards(listOf(practice("teaching", PracticeTeaching(technique = "交替拨弦")))).single().isTeaching)
+
+        // Explicit library.category overrides practice-level lesson/teaching heuristics.
+        val explicitSong = SongRevision(PackageIdentity("test.song", 1, "d1"), "附带技巧说明的歌曲", "作者", "song")
+        val explicitTeaching = SongRevision(PackageIdentity("test.drill", 1, "d2"), "无teaching字段的音阶训练", "自编", "teaching")
+        val explicitCards = packageCards(LibrarySnapshot(
+            emptyList(), emptyList(), listOf(explicitSong, explicitTeaching),
+            packagePractices = mapOf(
+                "test.song" to listOf(practice("p1", PracticeTeaching(technique = "推弦"), LessonMetadata(TeachingModule.FOUNDATIONS))),
+                "test.drill" to listOf(practice("p2")),
+            ),
+        )).associateBy { it.id }
+        assertFalse(explicitCards.getValue("test.song").isTeaching)
+        assertTrue(explicitCards.getValue("test.drill").isTeaching)
+    }
+
+    @Test fun bundledPackagesClassifyExplicitlyIntoSixteenSongsAndFourTeachingPackages() {
+        val snapshot = SongTestLibrary.repository().reload()
+        assertTrue(snapshot.diagnostics.joinToString(), snapshot.diagnostics.isEmpty())
+        val cards = packageCards(snapshot)
+        assertEquals(20, cards.size)
+        val expectedTeaching = setOf(
+            "local.mozart",
+            "personal.jpop-chords-20261103",
+            "local.am-pentatonic-three-forward-one-back",
+            "local.am-pentatonic-daily-six-drills",
+        )
+        assertEquals(expectedTeaching, cards.filter { it.isTeaching }.map { it.id }.toSet())
+        assertEquals(16, cards.count { !it.isTeaching })
+        assertTrue(cards.none { it.id == "user.canon-c.32m.direct-climax-v4" })
+        assertTrue(cards.any { it.id == "user.canon-drop-d.fingerstyle-60" && !it.isTeaching })
+        assertTrue(cards.any { it.id == "local.imprisoned-xii-lead-gp" && !it.isTeaching })
+        assertTrue(cards.any { it.id == "local.tada-kimi-ni-hare-lead-gp" && !it.isTeaching })
+        assertTrue(cards.any { it.id == "local.yorushika-taiyou-snape" && !it.isTeaching })
     }
 }

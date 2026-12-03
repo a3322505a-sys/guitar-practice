@@ -406,6 +406,141 @@ class NativeCountInTest {
         }
     }
 
+    @Test fun twoBeatCountInModeHandlesAllMetersPickupsPrefsAndRealAlphaSynth() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("count-in-mode-test", 0)
+        prefs.edit().clear().commit()
+        assertEquals(CountInMode.FOUR_BEATS, CountInMode.load(prefs))
+        CountInMode.TWO_BEATS.save(prefs)
+        assertEquals(CountInMode.TWO_BEATS, CountInMode.load(prefs))
+        assertEquals(CountInMode.FOUR_BEATS, CountInMode.fromPref("unexpected"))
+
+        val m44 = Meter(4, 4, listOf(1, 1, 1, 1))
+        val m34 = Meter(3, 4, listOf(1, 1, 1))
+        val m24 = Meter(2, 4, listOf(1, 1))
+        val m68 = Meter(6, 8, listOf(3, 3))
+
+        for (meter in listOf(m44, m34, m24, m68)) {
+            val plan = CountInPlan.forMeter(meter, Q.ZERO, CountInMode.TWO_BEATS)
+            assertEquals(2, plan.totalClicks)
+            assertEquals(CountInMode.TWO_BEATS, plan.mode)
+            assertEquals(listOf(1, 2), plan.beats.map { it.displayNumber })
+            assertEquals(listOf(2, 2), plan.beats.map { it.barSize })
+            assertEquals(listOf(true, false), plan.beats.map { it.isAccent })
+            assertEquals(listOf(false, true), plan.beats.map { it.isFinalBeat })
+            assertEquals(2, CountInPlan.midiNumeratorFor(meter, Q.ZERO, CountInMode.TWO_BEATS))
+        }
+
+        // Pickup bar in TWO_BEATS mode: 2 base beats + exact lead-in beats for grid alignment.
+        val pickup44 = CountInPlan.forMeter(m44, Q(2), CountInMode.TWO_BEATS)
+        assertEquals(4, pickup44.totalClicks)
+        assertEquals(2, pickup44.leadInBeats)
+        assertEquals(3, pickup44.entrySlotInBar)
+        assertEquals(listOf(1, 2, 1, 2), pickup44.beats.map { it.displayNumber })
+        assertEquals(listOf(false, false, true, true), pickup44.beats.map { it.isLeadIn })
+        assertEquals(listOf(2, 2, 4, 4), pickup44.beats.map { it.barSize })
+
+        val pickup68 = CountInPlan.forMeter(m68, Q(1, 2), CountInMode.TWO_BEATS)
+        assertEquals(3, pickup68.totalClicks)
+        assertEquals(1, pickup68.leadInBeats)
+        assertEquals(2, pickup68.entrySlotInBar)
+
+        fun countBeats(score: Score, mode: CountInMode, startTick: Double = 0.0, endTick: Double? = null): List<Int> {
+            return NativeSynthFixture(score, mode).use { test ->
+                if (endTick != null) {
+                    test.engine.playbackRange = PlaybackRange().apply {
+                        this.startTick = startTick
+                        this.endTick = endTick
+                    }
+                    test.engine.tickPosition = startTick
+                }
+                val beats = mutableListOf<Int>()
+                var entered = false
+                test.engine.positionChanged.on {
+                    if (test.engine.state == alphaTab.synth.PlayerState.Playing) entered = true
+                }
+                test.engine.midiEventsPlayed.on { batch ->
+                    if (!entered) {
+                        batch.events.filterIsInstance<AlphaTabMetronomeEvent>()
+                            .sortedBy { it.metronomeNumerator }
+                            .forEach { beats += it.metronomeNumerator.toInt() + 1 }
+                    }
+                }
+                test.engine.metronomeVolume = 0.0
+                test.engine.countInVolume = AlphaTone.countInVolume(1.0)
+                assertTrue(test.engine.play())
+                test.until { entered }
+                beats
+            }
+        }
+
+        val mozart = SongTestLibrary.repository.resolve(PracticeKey("local.mozart", "K265-A").encoded)
+        assertEquals(listOf(1, 2), countBeats(AlphaScoreAdapter.fromPlan(mozart.sequence.performance), CountInMode.TWO_BEATS))
+
+        val himawariIntro = SongTestLibrary.repository.resolve(PracticeKey("local.himawari.complete", "lead-intro").encoded)
+        val himawariScore = AlphaScoreAdapter.fromPlan(himawariIntro.sequence.performance)
+        val himawariProjection = EngineProjection.generate(himawariScore, CountInMode.TWO_BEATS).second
+        assertEquals(listOf(1, 2, 3, 4), countBeats(himawariScore, CountInMode.TWO_BEATS))
+        assertEquals(
+            "Bar 2 after 2-beat pickup in TWO_BEATS mode must restore 2-beat count-in",
+            listOf(1, 2),
+            countBeats(himawariScore, CountInMode.TWO_BEATS, himawariProjection.visits[1].start, himawariProjection.visits[1].end),
+        )
+
+        val usotsukiP1 = SongTestLibrary.repository.resolve(PracticeKey("local.usotsuki-lead-chunks", "p1").encoded)
+        val usotsukiScore = AlphaScoreAdapter.fromPlan(usotsukiP1.sequence.performance)
+        val usotsukiProjection = EngineProjection.generate(usotsukiScore, CountInMode.TWO_BEATS).second
+        assertEquals(listOf(1, 2, 3, 4, 5), countBeats(usotsukiScore, CountInMode.TWO_BEATS))
+        assertEquals(
+            "Bar 2 after pickup in TWO_BEATS mode must restore 2-beat count-in",
+            listOf(1, 2),
+            countBeats(usotsukiScore, CountInMode.TWO_BEATS, usotsukiProjection.visits[1].start, usotsukiProjection.visits[1].end),
+        )
+    }
+
+    @Test fun switchingCountInModeInvalidatesMidiLoadKeyAndReloadsBeforePlay() {
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        val context = RuntimeEnvironment.getApplication()
+        val fake = FakeEngineHost()
+        val player = AlphaPlayback(context)
+        try {
+            player.attachHost(fake)
+            val phrase = SongTestLibrary.repository.resolve(PracticeKey("local.mozart", "K265-A").encoded)
+            val sequence = phrase.sequence
+            player.prepareSequence(sequence)
+            val deadline = System.currentTimeMillis() + 5000L
+            while (fake.score == null && System.currentTimeMillis() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20))
+                Thread.sleep(10)
+            }
+            fake.emitInitialMidiLoad()
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20))
+            val initialLoads = fake.loadMidiCalls
+
+            // Switching to TWO_BEATS must trigger a MIDI reload so TimeSignatureEvent matches 2 beats.
+            player.countInMode = CountInMode.TWO_BEATS
+            player.start(sequence, 60, follow = true, repeats = 1, range = BarRange(0, 1), sourceTempo = true, multiplier = 1.0)
+            assertEquals(initialLoads + 1, fake.loadMidiCalls)
+            assertEquals(Phase.PREPARING, player.progress.phase)
+            assertEquals(2, player.countInCue.plan?.totalClicks)
+
+            fake.emitInitialMidiLoad()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(Phase.PLAYING, player.progress.phase)
+            assertTrue(player.countInCue.active)
+            assertEquals(CountInMode.TWO_BEATS, player.countInCue.plan?.mode)
+
+            // Subsequent start with same TWO_BEATS mode reuses cached MIDI.
+            player.stop()
+            player.start(sequence, 60, follow = true, repeats = 1, range = BarRange(0, 1), sourceTempo = true, multiplier = 1.0)
+            assertEquals(initialLoads + 1, fake.loadMidiCalls)
+            assertEquals(Phase.PLAYING, player.progress.phase)
+        } finally {
+            player.release()
+            ShadowChoreographer.setPaused(false)
+        }
+    }
+
     private class FakeEngineHost : EngineHost {
         override var settings: Settings = AlphaScoreAdapter.settings()
         override var tracks: List<Track> = emptyList()

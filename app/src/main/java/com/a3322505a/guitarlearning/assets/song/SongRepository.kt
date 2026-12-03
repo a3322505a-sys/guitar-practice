@@ -13,7 +13,7 @@ import java.util.concurrent.CancellationException
 import com.a3322505a.guitarlearning.music.*
 
 data class ImportCandidate(val song: SongPackage,val stagingFile: File)
-data class SongRevision(val identity: PackageIdentity,val title: String,val author: String = "")
+data class SongRevision(val identity: PackageIdentity,val title: String,val author: String = "",val libraryCategory: String? = null)
 /** Lightweight, ordered projection of the existing practices; no score compilation for the library. */
 data class LibraryPractice(val key: PracticeKey, val title: String, val goal: String,
     val suggestedTempo: Int, val lesson: LessonMetadata?, val teaching: PracticeTeaching?, val visibility: String = "core")
@@ -61,6 +61,7 @@ class SongRepository(private val root: File,private val reader: SongReader,
         "BUNDLE","/bundled","Duplicate bundled package") } }
     private var seeding=false
     private val authors=mutableMapOf<String,String>()
+    private val libraryCategories=mutableMapOf<String,String?>()
     private fun trusted(packageId: String)=bundledSongs.any { it.second.identity.packageId==packageId }
     private fun entry(map: Map<String,Any?>): Entry {
         val id=map.s("packageId");val digest=map.s("digest")
@@ -134,8 +135,13 @@ class SongRepository(private val root: File,private val reader: SongReader,
                     external+=phrases;chords+=songChords.distinctBy { listOf(it.name,it.frets,it.fingers,it.capoFret,it.openStringMidi) }
                     metadata.objects("aliases").forEach { alias -> aliases[PracticeKey(e.packageId,alias.s("from")).encoded]=PracticeKey(e.packageId,alias.s("to")).encoded }
                     metadata.objects("practices").filter { it.s("visibility")=="core" }.forEach { visible+=PracticeKey(e.packageId,it.s("id")).encoded }
+                    val category = if (metadata.containsKey("libraryCategory")) {
+                        (metadata["libraryCategory"] as? String)?.takeIf { it == "song" || it == "teaching" }
+                    } else {
+                        libraryCategories.getOrPut(e.digest) { reader.read(bytes).libraryCategory }
+                    }
                     packages+=SongRevision(e.pin,metadata.s("title"),metadata["author"] as? String
-                        ?: authors.getOrPut(e.digest) { reader.read(bytes).author })
+                        ?: authors.getOrPut(e.digest) { reader.read(bytes).author },category)
                     // catalogue.json is already written in PracticeSpec.order, including non-core practices.
                     packagePractices[e.packageId]=metadata.objects("practices").map { p ->
                         LibraryPractice(PracticeKey(e.packageId,p.s("id")),p.s("title"),p.s("goal"),
@@ -304,7 +310,8 @@ class SongRepository(private val root: File,private val reader: SongReader,
     }
     private fun metadata(song: SongPackage): Map<String,Any?> = mapOf(
         "packageId" to song.identity.packageId,"revision" to song.identity.revision,"digest" to song.identity.digest,
-        "title" to song.title,"author" to song.author,"source" to song.sourceDescription,"sourceBpm" to song.score.tempos.first().bpm.toInt(),
+        "title" to song.title,"author" to song.author,"libraryCategory" to song.libraryCategory,
+        "source" to song.sourceDescription,"sourceBpm" to song.score.tempos.first().bpm.toInt(),
         "warnings" to song.warnings.joinToString(" "),
         "summary" to song.summary,
         "tracks" to song.score.tracks.map { mapOf("id" to it.id,"name" to it.name,"openStringMidi" to it.openStringMidi,"capo" to it.capo) },

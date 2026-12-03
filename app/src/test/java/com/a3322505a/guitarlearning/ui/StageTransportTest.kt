@@ -105,6 +105,23 @@ class StageTransportTest {
         compose.onNodeWithText("弱起 · 第3拍进").assertIsDisplayed()
         compose.onNodeWithText("进").assertIsDisplayed()
 
+        // 2-beat mode: standard 4/4 shows 1/2 -> 2/2 with only two beat slots
+        val planTwo44 = CountInPlan.forMeter(Meter(4, 4, listOf(1, 1, 1, 1)), Q.ZERO, com.a3322505a.guitarlearning.alphatab.CountInMode.TWO_BEATS)
+        compose.runOnIdle { cue.value = AlphaPlayback.CountInVisualState(active = true, plan = planTwo44, currentClick = 1) }
+        compose.onNodeWithTag("count-in-cue").assertContentDescriptionEquals("预备拍 1/2")
+        compose.onNodeWithText("预备拍").assertIsDisplayed()
+        compose.onNodeWithTag("count-in-slot-1").assertIsDisplayed()
+        compose.onNodeWithTag("count-in-slot-2").assertIsDisplayed()
+        compose.onNodeWithTag("count-in-slot-3").assertDoesNotExist()
+        compose.runOnIdle { cue.value = AlphaPlayback.CountInVisualState(active = true, plan = planTwo44, currentClick = 2) }
+        compose.onNodeWithTag("count-in-cue").assertContentDescriptionEquals("预备拍 2/2")
+
+        // 2-beat mode with pickup (4/4 missing 2 beats -> 2 base + 2 lead-in = 4 clicks)
+        val planTwoPickup = CountInPlan.forMeter(Meter(4, 4, listOf(1, 1, 1, 1)), Q(2), com.a3322505a.guitarlearning.alphatab.CountInMode.TWO_BEATS)
+        compose.runOnIdle { cue.value = AlphaPlayback.CountInVisualState(active = true, plan = planTwoPickup, currentClick = 3) }
+        compose.onNodeWithTag("count-in-cue").assertContentDescriptionEquals("弱起引拍 3/4，第3拍进")
+        compose.onNodeWithText("弱起 · 第3拍进").assertIsDisplayed()
+
         // Formal entry flash
         compose.runOnIdle { cue.value = AlphaPlayback.CountInVisualState(active = false, plan = plan44, currentClick = 4, entryFlash = true) }
         compose.onNodeWithTag("count-in-cue").assertIsDisplayed().assertContentDescriptionEquals("正式进拍")
@@ -112,6 +129,35 @@ class StageTransportTest {
 
         compose.runOnIdle { cue.value = AlphaPlayback.CountInVisualState() }
         compose.onNodeWithTag("count-in-cue").assertDoesNotExist()
+        controller.pause().stop().destroy()
+    }
+
+    @Test fun volumeSheetSwitchesCountInModeBetweenTwoAndFourBeatsAndResets() {
+        val mix = mutableStateOf(com.a3322505a.guitarlearning.audio.PlaybackMix(0.8, 0.6))
+        val mode = mutableStateOf(com.a3322505a.guitarlearning.alphatab.CountInMode.FOUR_BEATS)
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        controller.get().setContent {
+            PracticeTheme {
+                VolumeSheet(
+                    mix = mix.value,
+                    onMix = { mix.value = it },
+                    onClose = {},
+                    countInMode = mode.value,
+                    onCountInMode = { mode.value = it },
+                )
+            }
+        }
+        compose.onNodeWithTag("count-in-mode-value").assertTextEquals("4 拍")
+        compose.onNodeWithTag("count-in-mode-4").assertIsSelected()
+        compose.onNodeWithTag("count-in-mode-2").assertIsNotSelected().performClick()
+        assertEquals(com.a3322505a.guitarlearning.alphatab.CountInMode.TWO_BEATS, mode.value)
+        compose.onNodeWithTag("count-in-mode-value").assertTextEquals("2 拍")
+        compose.onNodeWithTag("count-in-mode-2").assertIsSelected()
+
+        compose.onNodeWithTag("volume-reset").performClick()
+        assertEquals(com.a3322505a.guitarlearning.audio.PlaybackMix(1.0, 1.0), mix.value)
+        assertEquals(com.a3322505a.guitarlearning.alphatab.CountInMode.FOUR_BEATS, mode.value)
+        compose.onNodeWithTag("count-in-mode-value").assertTextEquals("4 拍")
         controller.pause().stop().destroy()
     }
     @Config(sdk = [28], qualifiers = "w800dp-h1200dp")

@@ -135,6 +135,7 @@ class PackageTests(unittest.TestCase):
             roots=validate_payloads(payloads)
             manifest=roots["manifest.json"]
             self.assertEqual(2,manifest["formatVersion"]["major"],path.name)
+            self.assertIn(manifest.get("extensions",{}).get("library.category"),("song","teaching"),path.name)
             pid=manifest["packageId"]
             self.assertNotIn(pid,seen,f"Duplicate bundled packageId: {pid}")
             seen.add(pid)

@@ -1,8 +1,32 @@
 package com.a3322505a.guitarlearning.alphatab
 
+import android.content.SharedPreferences
 import com.a3322505a.guitarlearning.music.score.Meter
 import com.a3322505a.guitarlearning.music.score.Q
 import com.a3322505a.guitarlearning.practice.compile.PerformancePlan
+
+/** 预备拍模式：默认 4 拍（按拍号常规整小节），或精简 2 拍（固定 2 拍基础倒数 + 弱起补拍）。 */
+enum class CountInMode(val prefValue: String, val label: String) {
+    FOUR_BEATS("4", "4 拍"),
+    TWO_BEATS("2", "2 拍");
+
+    fun save(prefs: SharedPreferences) {
+        prefs.edit().putString(PREF_KEY, prefValue).apply()
+    }
+
+    companion object {
+        const val PREF_KEY = "count-in-mode"
+        val DEFAULT = FOUR_BEATS
+
+        fun fromPref(value: String?): CountInMode = when (value) {
+            TWO_BEATS.prefValue -> TWO_BEATS
+            else -> FOUR_BEATS
+        }
+
+        fun load(prefs: SharedPreferences): CountInMode =
+            fromPref(prefs.getString(PREF_KEY, DEFAULT.prefValue))
+    }
+}
 
 /** 单个预备拍点的语义描述，供方案 A 视觉提示纯只读渲染。 */
 data class CountInBeat(
@@ -21,6 +45,7 @@ data class CountInPlan(
     val leadInBeats: Int,
     val entrySlotInBar: Int,
     val beats: List<CountInBeat>,
+    val mode: CountInMode = CountInMode.DEFAULT,
 ) {
     val totalClicks: Int get() = beats.size
     val groupStarts: Set<Int> get() = groupStartIndices(meter)
@@ -65,33 +90,64 @@ data class CountInPlan(
         }
 
         /** 计算某小节作为起播点时，MIDI TimeSignatureEvent 应写入的预备拍总声数。 */
-        fun midiNumeratorFor(meter: Meter, leadInQuarters: Q = Q.ZERO): Int {
-            val baseBars = if (meter.numerator <= 2) 2 else 1
-            val baseClicks = meter.numerator.coerceAtLeast(1) * baseBars
+        fun midiNumeratorFor(
+            meter: Meter,
+            leadInQuarters: Q = Q.ZERO,
+            mode: CountInMode = CountInMode.DEFAULT,
+        ): Int {
+            val baseClicks = when (mode) {
+                CountInMode.TWO_BEATS -> 2
+                CountInMode.FOUR_BEATS -> {
+                    val baseBars = if (meter.numerator <= 2) 2 else 1
+                    meter.numerator.coerceAtLeast(1) * baseBars
+                }
+            }
             val leadInBeats = exactLeadInBeats(meter, leadInQuarters)
             return baseClicks + leadInBeats
         }
 
-        fun forMeter(meter: Meter, leadInQuarters: Q = Q.ZERO): CountInPlan {
+        fun forMeter(
+            meter: Meter,
+            leadInQuarters: Q = Q.ZERO,
+            mode: CountInMode = CountInMode.DEFAULT,
+        ): CountInPlan {
             val n = meter.numerator.coerceAtLeast(1)
-            val baseBars = if (n <= 2) 2 else 1
             val leadIn = exactLeadInBeats(meter, leadInQuarters)
             val accents = groupStartIndices(meter)
-            val totalBars = baseBars + if (leadIn > 0) 1 else 0
             val raw = mutableListOf<CountInBeat>()
             var idx = 1
-            repeat(baseBars) { b ->
-                for (slot in 1..n) {
+            val baseBars = when (mode) {
+                CountInMode.TWO_BEATS -> 1
+                CountInMode.FOUR_BEATS -> if (n <= 2) 2 else 1
+            }
+            val totalBars = baseBars + if (leadIn > 0) 1 else 0
+            if (mode == CountInMode.TWO_BEATS) {
+                for (slot in 1..2) {
                     raw += CountInBeat(
                         index = idx++,
                         displayNumber = slot,
-                        barIndex = b,
+                        barIndex = 0,
                         totalBars = totalBars,
-                        barSize = n,
-                        isAccent = slot in accents,
+                        barSize = 2,
+                        isAccent = slot == 1,
                         isLeadIn = false,
                         isFinalBeat = false,
                     )
+                }
+            } else {
+                repeat(baseBars) { b ->
+                    for (slot in 1..n) {
+                        raw += CountInBeat(
+                            index = idx++,
+                            displayNumber = slot,
+                            barIndex = b,
+                            totalBars = totalBars,
+                            barSize = n,
+                            isAccent = slot in accents,
+                            isLeadIn = false,
+                            isFinalBeat = false,
+                        )
+                    }
                 }
             }
             if (leadIn > 0) {
@@ -114,6 +170,7 @@ data class CountInPlan(
                 leadInBeats = leadIn,
                 entrySlotInBar = if (leadIn > 0) leadIn + 1 else 1,
                 beats = finalBeats,
+                mode = mode,
             )
         }
     }

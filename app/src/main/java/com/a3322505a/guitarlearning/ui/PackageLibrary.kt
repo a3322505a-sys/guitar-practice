@@ -25,11 +25,16 @@ internal data class PackageCardUiModel(
 /** Keep variants and source arrangements selectable; only explicitly hidden practices are omitted. */
 internal fun packageCards(snapshot: LibrarySnapshot): List<PackageCardUiModel> = snapshot.packages.distinctBy { it.identity.packageId }.map { pkg ->
     val practices = snapshot.packagePractices[pkg.identity.packageId].orEmpty().filter { it.visibility != "hidden" }
-    PackageCardUiModel(pkg.identity.packageId, pkg.title, practices, practices.any { p ->
-        p.lesson != null || p.teaching?.let { t ->
-            listOf(t.category, t.technique, t.use, t.explanation).any(String::isNotBlank)
-        } == true
-    }, pkg.author)
+    val isTeaching = when (pkg.libraryCategory) {
+        "teaching" -> true
+        "song" -> false
+        else -> practices.any { p ->
+            p.lesson != null || p.teaching?.let { t ->
+                listOf(t.category, t.technique, t.use, t.explanation).any(String::isNotBlank)
+            } == true
+        }
+    }
+    PackageCardUiModel(pkg.identity.packageId, pkg.title, practices, isTeaching, pkg.author)
 }
 
 private fun recentPractice(pkg: PackageCardUiModel, recent: List<String>): LibraryPractice? =
