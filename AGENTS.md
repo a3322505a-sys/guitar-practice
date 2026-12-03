@@ -21,13 +21,18 @@
 
 - **JDK 17 / Android SDK**：位于 `C:\Users\b3322\Documents\Codex\projects\001\work\toolchain\`（`local.properties` 已配置 SDK；`scripts/build-local.ps1` 自动探测 JDK 17，避免命中系统默认 Java 9）。
 - **Git**：`C:\Users\b3322\AppData\Local\Programs\MinGit\cmd\git.exe`（HTTPS + Windows 凭据管理器，走代理 `127.0.0.1:17891`）。
-- **验证与构建**（本机内存吃紧时建议带 `--no-daemon`）：
+- **验证与构建**（`scripts/build-local.ps1` 已内置本机低内存保护：运行前检查可用内存，并默认附加 `--no-daemon --max-workers=2 --console=plain -Pkotlin.compiler.execution.strategy=in-process -PguitarTestMaxHeap=1536m`；**本地务必分步串行执行，避免将单测、Lint、Release 捆在同一条命令里并发叠峰**，内存吃紧时本机仅跑定向单测，全量验收交由 GitHub Actions CI）：
   ```powershell
-  # 曲包协议与预装包全量校验
+  # 1. 曲包协议与预装包全量校验（轻量，优先跑）
   $env:PYTHONPATH = "scripts"; python -m unittest test_song_packages -v
 
-  # Android 全量单测、Lint 与 Release 编译
-  ./scripts/build-local.ps1 :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --no-daemon --console=plain
+  # 2. Android 定向单测（日常开发推荐）
+  ./scripts/build-local.ps1 :app:testDebugUnitTest --tests "com.a3322505a.guitarlearning.<TestClass>"
+
+  # 3. 如需本地全检，严格按步串行执行（切勿三合一捆跑）
+  ./scripts/build-local.ps1 :app:testDebugUnitTest
+  ./scripts/build-local.ps1 :app:lintDebug
+  ./scripts/build-local.ps1 :app:assembleRelease
 
   # 制作新三文件 v2 曲包
   python scripts/song-package.py build --input <目录> --output <name>.gpractice

@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-03 · 本机低内存构建保护与分步验证规范
+
+### 调整原因
+2026-12-02 与 2026-12-03 两次在本机（16 GB RAM）执行三合一全量命令（`:app:testDebugUnitTest :app:lintDebug :app:assembleRelease`）时，Gradle Daemon（`-Xmx2048m`）、独立 Kotlin Compiler Daemon 与 Robolectric Test Executor（`2g`）三个 JVM 并发叠峰达 6~7 GB，引发剧烈磁盘换页与 JVM Native OOM（`malloc failed`），导致全量任务卡死超 1 小时并拖慢整机响应。
+
+### 具体改动
+1. **`scripts/build-local.ps1` 内置本地低内存护栏**：非控制类命令运行前自动打印可用物理内存与系统提交率（`< 1.5 GB` 或 `> 85%` 时预警），并默认注入 `--no-daemon --max-workers=2 --console=plain -Pkotlin.compiler.execution.strategy=in-process -PguitarTestMaxHeap=1536m`（消除独立 Kotlin Daemon JVM 并限制本地并行与测试堆）。
+2. **`gradle.properties` & `app/build.gradle.kts`**：将 Gradle 默认堆下调至 `-Xmx1536m`；单测堆上限改为读取 `-PguitarTestMaxHeap`（默认仍保留 `2g`，GitHub Actions CI 全量流水线保持原速不受影响）。
+3. **`AGENTS.md`**：将本地验证命令由三合一拆分为分步串行（定向单测优先，全检分步跑，内存紧张时交由 CI）。
+
+### 预期效果
+- 本地构建峰值由 3 个 JVM（6~7 GB）降至最多 2 个 JVM（约 2.5~3 GB），大幅降低 16 GB 机器换页卡死与 OOM 风险。
+- GitHub Actions 云端 `verify` / `release` 流水线行为与速度保持不变。
+
+---
+
 ## 2026-12-02 · 曲库命名与分类理顺、网盘曲包同步及 2/4 拍预备拍切换（v1.4.16）
 
 ### 调整原因

@@ -52,7 +52,7 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
-            it.maxHeapSize = "2g"
+            it.maxHeapSize = providers.gradleProperty("guitarTestMaxHeap").orElse("2g").get()
             it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
     }
