@@ -19,6 +19,9 @@ function Resolve-GitExe {
 $git = Resolve-GitExe
 if (-not $Sha) {
     $Sha = (& $git -C $project rev-parse HEAD).Trim()
+} elseif ($Sha.Length -lt 40) {
+    $resolved = (& $git -C $project rev-parse $Sha 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $resolved) { $Sha = $resolved.Trim() }
 }
 if (-not $Repo) {
     $remote = (& $git -C $project remote get-url origin).Trim()
@@ -42,10 +45,27 @@ if ($token) {
     $headers['Authorization'] = "Bearer $token"
 }
 
+function Invoke-GitHubApi {
+    param(
+        [Parameter(Mandatory)][string]$Uri,
+        [int]$TimeoutSec = 25,
+        [int]$MaxRetries = 3
+    )
+    for ($attempt = 1; $attempt -le $MaxRetries; $attempt++) {
+        try {
+            return Invoke-RestMethod -Uri $Uri -Headers $headers -TimeoutSec $TimeoutSec
+        } catch {
+            if ($attempt -ge $MaxRetries) { throw }
+            Write-Host "[ci-watch] 网络瞬断重试 ($attempt/$MaxRetries): $($_.Exception.Message)"
+            Start-Sleep -Seconds (2 * $attempt)
+        }
+    }
+}
+
 function Get-TargetRun {
     param([string]$TargetSha)
     $uri = "https://api.github.com/repos/$Repo/actions/runs?head_sha=$TargetSha&per_page=5"
-    $resp = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 20
+    $resp = Invoke-GitHubApi -Uri $uri -TimeoutSec 20
     if ($resp.workflow_runs -and $resp.workflow_runs.Count -gt 0) {
         return $resp.workflow_runs[0]
     }
@@ -67,7 +87,7 @@ function Show-FailedJobLogs {
         }
         try {
             $logUri = "https://api.github.com/repos/$Repo/actions/jobs/$($job.id)/logs"
-            $rawLog = Invoke-RestMethod -Uri $logUri -Headers $headers -TimeoutSec 30
+            $rawLog = Invoke-GitHubApi -Uri $logUri -TimeoutSec 30
             $lines = @($rawLog -split "`r?`n")
             $hits = @()
             for ($i = 0; $i -lt $lines.Count; $i++) {
@@ -117,7 +137,7 @@ while ($true) {
         continue
     }
 
-    $jobsResp = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/actions/runs/$($run.id)/jobs" -Headers $headers -TimeoutSec 20
+    $jobsResp = Invoke-GitHubApi -Uri "https://api.github.com/repos/$Repo/actions/runs/$($run.id)/jobs" -TimeoutSec 20
     $jobs = @($jobsResp.jobs)
     $jobSummary = ($jobs | ForEach-Object {
         $st = if ($_.conclusion) { $_.conclusion } else { $_.status }
@@ -150,7 +170,7 @@ if ($run.status -ne 'completed') {
 
 if ($run.conclusion -eq 'success') {
     try {
-        $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers -TimeoutSec 15
+        $rel = Invoke-GitHubApi -Uri "https://api.github.com/repos/$Repo/releases/latest" -TimeoutSec 15
         Write-Host ""
         Write-Host "Latest Release: $($rel.tag_name) ($($rel.html_url))"
         foreach ($asset in @($rel.assets)) {
