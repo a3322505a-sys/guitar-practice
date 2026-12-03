@@ -22,13 +22,16 @@
 - [素材来源与许可](docs/来源与许可.md)
 - [详细文档目录](docs/README.md)
 
-## 快速验证
+## 快速验证与手机安装
+
+* **日常验证与云端发包（推荐）**：全量 Android 单测、Lint 与正式签名打包交由 GitHub Actions 云端执行；推送 `main` 后运行 `./scripts/ci-watch.ps1 -Wait` 查看状态、拉取失败日志或获取最新安装包链接。
+* **手机直接下载安装（正式签名裸 APK）**：访问 [Releases Latest](https://github.com/a3322505a-sys/guitar-practice/releases/latest) 直接下载 `GuitarPractice-<versionName>.apk` 覆盖安装。
 
 ```powershell
-# 本地单测、Lint 与 Release 编译（自动使用 JDK 17）
-./scripts/build-local.ps1 :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --console=plain
-
-# 曲包协议与预装包回归测试
+# 曲包协议与预装包回归测试（本地秒级轻量校验）
 $env:PYTHONPATH = "scripts"
 python -m unittest test_song_packages -v
+
+# 跟踪当前提交的云端 CI 校验、报错日志与发包链接
+./scripts/ci-watch.ps1 -Wait
 ```

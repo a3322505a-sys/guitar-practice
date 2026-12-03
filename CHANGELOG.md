@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-03 · 切换为云端 CI 优先作业流与 GitHub Releases 裸 APK 自动直发
+
+### 调整原因
+Windows 本机仅 16 GB 内存，本地运行 Gradle 全量单测、Lint 与打包容易挤占内存并阻塞远控响应；且原有 GitHub Actions 仅上传 `.zip` 格式的 Actions Artifact，手机下载安装仍需登录并手动解压。
+
+### 具体改动
+1. **`.github/workflows/android.yml`**：为 `release` 作业授予最小必要权限 `contents: write`，在正式签名校验通过后自动使用 Runner 自带 `gh release` 创建或原地刷新对应 `v<versionName>` 的 GitHub Release（附裸 `.apk` 附件与版本/SHA-256 说明，并指向 `latest`）。
+2. **新增 `scripts/ci-watch.ps1`**：基于 GitHub REST API 实现零 Gradle 内存开销的云端 CI 盯梢脚本，支持等待完成、失败时自动拉取失败作业关键报错与尾部日志、绿灯时直接输出手机可点击下载的裸 APK 直链。
+3. **同步净化文档**：更新 `AGENTS.md`、`README.md` 与 `docs/build-variants.md`，统一为「本地改代码 + 轻量校验 + `git push` + `ci-watch.ps1`」默认作业流，`build-local.ps1` 退居离线应急入口。
+
+### 预期效果
+- 日常开发本地零 Gradle 内存开销与终端死等，出错直接拉回云端精准日志快速闭环。
+- 每次 `main` 绿灯后手机访问 `releases/latest` 即可一键下载裸 `.apk` 覆盖安装，免解压且长期保留。
+
+---
+
 ## 2026-12-03 · 本机低内存构建保护与分步验证规范
 
 ### 调整原因
