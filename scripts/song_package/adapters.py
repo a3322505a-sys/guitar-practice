@@ -5,6 +5,10 @@ import re
 
 DYNAMICS={"PPP":.25,"PP":.35,"P":.5,"MP":.65,"MF":.8,"F":1.0,"FF":1.1,"FFF":1.2}
 NOTE_VALUES={"Whole":1,"Half":2,"Quarter":4,"Eighth":8,"16th":16,"32nd":32,"64th":64}
+GP_FINGERS={"None":0,"Index":1,"Middle":2,"Ring":3,"Pinky":4,"Thumb":5}
+
+def _normalize_gp_chord_name(name):
+    return re.sub(r"7M(?=$|/|\()", "maj7", name.strip())
 
 def gpif(path,selection):
     try:
@@ -52,6 +56,7 @@ def gpif(path,selection):
         check(m.find("AlternateEndings") is None,"SOURCE_FIELD","GP MasterBar "+str(i),"Normalize volta from independently reviewed canonical data")
     check(not stack,"SOURCE_FORM","/source","Unclosed GP repeat")
     tracks=[];voices=[];tuplets=[];relations=[];mappings=[];pending=[];note_context={}
+    voicings=[];harmonies=[];harmony_keys=set()
     for track_id in chosen:
         raw=raw_tracks[track_id];staff=raw.find("Staves/Staff")
         tuning=property_value(staff,"Tuning","Pitches")
@@ -61,6 +66,28 @@ def gpif(path,selection):
         track=dict(id="track-"+track_id,name=raw.findtext("Name") or "吉他",openStringMidi=list(reversed(list(map(int,tuning.split())))),
             capo=int(property_value(staff,"CapoFret","Fret","0")),fretCount=int(property_value(staff,"FretCount","Number","24")))
         tracks.append(track)
+        track_diagrams={}
+        dc=props(staff).get("DiagramCollection")
+        if dc is not None:
+            for item in dc.findall("Items/Item"):
+                cid=item.get("id");cname=_normalize_gp_chord_name(item.get("name",""))
+                if not cid or not cname: continue
+                diagram=item.find("Diagram")
+                voicing_id=None
+                if diagram is not None:
+                    base_fret=int(diagram.get("baseFret","0"))
+                    frets=[-1]*6;fingers=[0]*6
+                    for f_el in diagram.findall("Fret"):
+                        s_idx=5-int(f_el.get("string"));fv=int(f_el.get("fret"))
+                        if 0<=s_idx<6: frets[s_idx]=0 if fv==0 else base_fret+fv
+                    for pos in diagram.findall("Fingering/Position"):
+                        s_idx=5-int(pos.get("string"))
+                        if 0<=s_idx<6 and frets[s_idx]>=0:
+                            fingers[s_idx]=GP_FINGERS.get(pos.get("finger","None"),0)
+                    if any(f>=0 for f in frets) and all(-1<=f<=track["fretCount"] for f in frets):
+                        voicing_id=f"voicing-{track_id}-{cid}"
+                        voicings.append(dict(id=voicing_id,name=cname,trackId=track["id"],frets=frets,fingers=fingers))
+                track_diagrams[cid]=(cname,voicing_id)
         voice_numbers=selection.get("voices",{}).get(track_id,[0])
         for voice_index in voice_numbers:
             voice_id="voice-"+track_id+"-"+str(voice_index);events=[];group=None;slur_origin=None
@@ -81,7 +108,7 @@ def gpif(path,selection):
                 beats=tables["Voices"][voice_ref].findtext("Beats").split();at=F(0);beat_uses={}
                 for bi,beat_id in enumerate(beats):
                     beat=tables["Beats"][beat_id];loc="GP track "+track_id+" bar "+str(first+mi)+" voice "+str(voice_index)+" beat "+str(bi)+" ref "+beat_id
-                    fields(beat,["Dynamic","Rhythm","Notes","Arpeggio","GraceNotes","Properties","FreeText","Lyrics",
+                    fields(beat,["Dynamic","Rhythm","Notes","Chord","Arpeggio","GraceNotes","Properties","FreeText","Lyrics",
                         "TransposedPitchStemOrientation","ConcertPitchStemOrientation","UserTransposedPitchStemOrientation",
                         "UserConcertPitchStemOrientation","XProperties","Legato"],loc)
                     annotation=beat.findtext("FreeText","")
@@ -162,6 +189,15 @@ def gpif(path,selection):
                         if slide in (1,2): pending.append(("slide-pick" if slide==1 else "slide",id,"forward"))
                     events.append(dict(id=event_id,measureId=measures[mi]["id"],onset=rational(at),duration=rational(actual),
                         written=written,notes=notes,articulation=event_art,sourceRef=loc))
+                    chord_ref=beat.findtext("Chord")
+                    if chord_ref is not None and chord_ref in track_diagrams:
+                        hkey=(measures[mi]["id"],at)
+                        if hkey not in harmony_keys:
+                            harmony_keys.add(hkey)
+                            cname,voicing_id=track_diagrams[chord_ref]
+                            h_entry=dict(id=f"harmony-{len(harmonies)+1}",measureId=measures[mi]["id"],onset=rational(at),name=cname)
+                            if voicing_id is not None: h_entry["voicingId"]=voicing_id
+                            harmonies.append(h_entry)
                     slur=beat.find("Legato")
                     if slur is not None:
                         check(set(slur.attrib)<=set(["origin","destination"]),"SOURCE_SLUR",loc,"Unknown legato attributes")
@@ -203,7 +239,7 @@ def gpif(path,selection):
     swing=[]
     check(all(m.findtext("TripletFeel","NoTripletFeel")=="NoTripletFeel" for m in masters),"SOURCE_SWING","/source","Normalize scoped triplet feel using reviewed canonical facts")
     document=dict(documentId="gp-document",measures=measures,tracks=tracks,voices=voices,tuplets=tuplets,relations=relations,
-        tempos=tempos,dynamics=[],swing=swing,form=dict(repeats=repeats),voicings=[],harmonies=[])
+        tempos=tempos,dynamics=[],swing=swing,form=dict(repeats=repeats),voicings=voicings,harmonies=harmonies)
     provenance=dict(sources=[dict(id="source",name=Path(path).name,sha256=digest(Path(path).read_bytes()),format="gpif",
         version=root.findtext("GPVersion","GP7/8"),license=selection["license"],origin=selection["origin"])],
         tool="song-package-v1/gpif",mappings=mappings,exclusions=["GP RSE/音色/拾音器与排版元数据保留在原文件；App使用既有采样"]+

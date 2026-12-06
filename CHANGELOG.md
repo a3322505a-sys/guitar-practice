@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-12-06 · 10 首预装曲包升级与高确定性和弦/指法图批量补齐（v1.4.17）
+
+### 调整原因
+1. 曲库中多首主推歌曲此前仅有六线谱音符，缺少 `score.harmonies` 和弦名或 `score.voicings` 和弦指法图，练琴时顶部和弦栏与和弦词典无法发挥辅助作用；同时 2026-12-04 整理的 `嘘月`、`回る空うさぎ`、`Imprisoned XII` 升级及 `adapters.py` GP 和弦提取能力尚未合入主线发版。
+2. 变调夹曲目统一明确采用「相对 Capo 记谱把位指型名」口径，并与 App `AlphaScoreAdapter` 精准拍点对齐及多轨 `voicing.trackId` 过滤规则保持一致。
+
+### 具体改动
+1. **批量补齐 7 首高确定性曲包和弦名与指法图（零改动原谱音符，全部递增 `revision`）**：
+   - **P0 半成品收尾（3 首）**：
+     - `shayou.gpractice`（rev 7 → 8）：保留原 16 套把位指法并为 `easy-guitar` 克隆 12 套同形指法（词典去重 16 卡），补齐双轨 121 处干净标准和弦名。
+     - `kataomoi.gpractice`（rev 3 → 4）：提取源 GP `DiagramCollection` 9 张指法并按实谱补全 Solo/中段/桥段至 17 套指法、55 处全曲和弦标注（`Gb7M` 规范为 `Gbmaj7`）。
+     - `himawari.gpractice`（rev 4 → 5）：按实际高低把位补全双轨 30 套指法（词典去重 16 卡）与 182 处双轨和弦标注，全部 8 项练习均命中。
+   - **P1 明确和弦曲（4 首）**：
+     - `canon-drop-d.gpractice`（rev 2 → 3）：按 Drop D 调弦补全 7 套指法与 114 处和弦标注。
+     - `111511.gpractice`（rev 3 → 4）：按相对 Capo 2 把位补全 16 套指法与 78 处和弦标注。
+     - `taiyou.gpractice`（rev 3 → 4）：按相对 Capo 2 把位补全 9 套指法与 61 处和弦标注（纯单音段不臆造）。
+     - `tada-kimi-ni-hare.gpractice`（rev 2 → 3）：依据 GP7/8 两轨源谱补全 21 套指法（含 m98 升半音转调段）与 219 处和弦标注。
+2. **合入 2026-12-04 曲包升级与 GP 导入增强**：
+   - `usotsuki.gpractice`（rev 6 → 7）：由原版 GP 重建 98 小节完整 `Lead Guitar` 时间轴与 8 项练习。
+   - `mawaru-sora-usagi.gpractice`（rev 4 → 5）：新增 5 项二轨（`harmony`）高把位 Riff 与双音练习（共 10 项）。
+   - `imprisoned-xii.gpractice`（rev 2 → 3）：从原版 GP 补齐 21 套指法与 86 处和弦标注。
+   - `scripts/song_package/adapters.py`：新增 GP7/8 `DiagramCollection` 与 `Beat/Chord` 自动提取及 `7M → maj7` 规范化。
+3. **版本递增与进度留存**：
+   - `app/build.gradle.kts` 递增为 `versionCode = 127`、`versionName = "1.4.17"`。
+   - 同步勾选并纳入 `待标注.md`，便于后续按需推进剩余 8 首（P1 双音 Riff 2 首 + P2 主音/指弹 6 首）。
+
+### 预期效果
+- 预装曲库中 9 首核心歌曲完整支持谱面和弦名、顶部和弦栏与和弦指法词典；已安装旧版 App 的设备覆盖升级 v1.4.17 后将按递增的 `revision` 自动刷新曲包数据。
+
+---
+
 ## 2026-12-03 · 切换为云端 CI 优先作业流与 GitHub Releases 裸 APK 自动直发
 
 ### 调整原因
