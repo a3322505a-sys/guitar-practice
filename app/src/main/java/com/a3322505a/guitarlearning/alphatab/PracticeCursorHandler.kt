@@ -12,8 +12,9 @@ import alphaTab.rendering.utils.BeatBounds
 /** Styles the SDK's own cursor. Positions, durations and line changes still come from alphaTab. */
 internal class PracticeCursorHandler(
     private val scrollToStart: () -> Unit,
-    private val onCursorChanged: () -> Unit = {},
+    private val onCursorChanged: () -> Unit,
 ) : ICursorHandler {
+    constructor(scrollToStart: () -> Unit) : this(scrollToStart, {})
     private var beatContainer: IContainer? = null
     private var barContainer: IContainer? = null
     var displaying = false
