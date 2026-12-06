@@ -24,7 +24,7 @@
 2. **合入 2026-12-04 曲包升级与 GP 导入增强**：
    - `usotsuki.gpractice`（rev 6 → 7）：由原版 GP 重建 98 小节完整 `Lead Guitar` 时间轴与 8 项练习。
    - `mawaru-sora-usagi.gpractice`（rev 4 → 5）：新增 5 项二轨（`harmony`）高把位 Riff 与双音练习（共 10 项）。
-   - `imprisoned-xii.gpractice`（rev 2 → 3）：从原版 GP 补齐 21 套指法与 86 处和弦标注。
+   - `imprisoned-xii.gpractice`（rev 2 → 4）：从原版 GP 补齐 21 套指法与 86 处和弦标注，并补齐 `Fmaj7`（`v-16`）缺失的左手指法以满足严格指法校验。
    - `scripts/song_package/adapters.py`：新增 GP7/8 `DiagramCollection` 与 `Beat/Chord` 自动提取及 `7M → maj7` 规范化。
 3. **版本递增与进度留存**：
    - `app/build.gradle.kts` 递增为 `versionCode = 127`、`versionName = "1.4.17"`。
