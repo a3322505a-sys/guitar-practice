@@ -2,7 +2,10 @@
 import unittest
 from copy import deepcopy
 import tempfile
+import json
+import os
 import subprocess
+import sys
 import io
 import zipfile
 from song_package.protocol import *
@@ -142,5 +145,56 @@ class PackageTests(unittest.TestCase):
             for practice in roots["practices.json"]["practices"]:
                 summary=compile_summary(roots["score.json"],practice)
                 self.assertGreater(len(summary["notes"]),0,f"{path.name}:{practice['id']}")
+
+    def run_cli(self,*args):
+        cli=CONTRACT.parents[2]/"scripts/song-package.py"
+        env={**os.environ,"PYTHONUTF8":"1"}
+        return subprocess.run([sys.executable,str(cli),*args],
+                              capture_output=True,text=True,encoding="utf-8",env=env,check=False)
+    def test_cli_rejects_bad_path_and_missing_core_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            missing=Path(temporary)/"does-not-exist"
+            res=self.run_cli("validate","--input",str(missing))
+            self.assertEqual(2,res.returncode)
+            body=json.loads(res.stdout)
+            self.assertEqual("error",body["status"])
+            self.assertIn("reason",body["diagnostic"])
+
+            partial=Path(temporary)/"partial-pkg"
+            partial.mkdir()
+            for name in ("manifest.json","score.json"):
+                (partial/name).write_bytes(self.payloads[name])
+            res=self.run_cli("validate","--input",str(partial))
+            self.assertEqual(2,res.returncode)
+            body=json.loads(res.stdout)
+            self.assertEqual("error",body["status"])
+            self.assertIn("practices.json",body["diagnostic"]["reason"])
+    def test_cli_rejects_invalid_json_and_missing_manifest_field(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            bad_json=Path(temporary)/"bad-json-pkg"
+            bad_json.mkdir()
+            for name in CORE_FILES:
+                (bad_json/name).write_bytes(self.payloads[name])
+            (bad_json/"manifest.json").write_bytes(b"{invalid json")
+            res=self.run_cli("validate","--input",str(bad_json))
+            self.assertEqual(2,res.returncode)
+            body=json.loads(res.stdout)
+            self.assertEqual("error",body["status"])
+            self.assertEqual("JSON",body["diagnostic"]["code"])
+
+            missing_field=Path(temporary)/"missing-field-pkg"
+            missing_field.mkdir()
+            for name in CORE_FILES:
+                (missing_field/name).write_bytes(self.payloads[name])
+            manifest=strict_json(self.payloads["manifest.json"])
+            manifest={k:manifest[k] for k in ("format","scoreSchemaVersion","revision","display")}
+            manifest["formatVersion"]={"major":2,"minor":0}
+            (missing_field/"manifest.json").write_bytes(dumps(manifest))
+            res=self.run_cli("validate","--input",str(missing_field))
+            self.assertEqual(2,res.returncode)
+            body=json.loads(res.stdout)
+            self.assertEqual("error",body["status"])
+            self.assertEqual("SCHEMA",body["diagnostic"]["code"])
+            self.assertIn("packageId",body["diagnostic"]["reason"])
 
 if __name__=="__main__": unittest.main(verbosity=2)
