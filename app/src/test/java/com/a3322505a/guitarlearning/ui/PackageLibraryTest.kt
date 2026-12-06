@@ -206,9 +206,12 @@ class PackageLibraryTest {
             "test.fast-header",
             mapOf("library.category" to "teaching", "practice.tier" to "daily"),
         )
+        val full = reader.read(pkgBytes)
         val header = reader.readManifestHeader(pkgBytes)
-        assertEquals("test.fast-header", header.packageId)
-        assertEquals(1, header.revision)
+        assertEquals(full.identity.packageId, header.packageId)
+        assertEquals(full.identity.revision, header.revision)
+        assertEquals(full.title, header.title)
+        assertEquals(full.author, header.author)
         assertEquals("teaching", header.libraryCategory)
         assertEquals("daily", header.practiceTier)
     }
