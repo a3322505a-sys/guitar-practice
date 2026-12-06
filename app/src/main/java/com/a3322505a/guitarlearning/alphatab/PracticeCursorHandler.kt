@@ -10,7 +10,10 @@ import alphaTab.platform.IContainer
 import alphaTab.rendering.utils.BeatBounds
 
 /** Styles the SDK's own cursor. Positions, durations and line changes still come from alphaTab. */
-internal class PracticeCursorHandler(private val scrollToStart: () -> Unit) : ICursorHandler {
+internal class PracticeCursorHandler(
+    private val scrollToStart: () -> Unit,
+    private val onCursorChanged: () -> Unit = {},
+) : ICursorHandler {
     private var beatContainer: IContainer? = null
     private var barContainer: IContainer? = null
     var displaying = false
@@ -50,6 +53,7 @@ internal class PracticeCursorHandler(private val scrollToStart: () -> Unit) : IC
         val bar = bounds.barBounds.masterBarBounds.visualBounds
         barContainer?.setBounds(bar.x, bar.y, bar.w, bar.h)
         beatContainer?.setBounds(x - width / 2, bar.y, width, bar.h)
+        onCursorChanged()
     }
 
     fun releaseDisplay() { displaying = false; beatContainer?.stopAnimation() }
@@ -59,6 +63,7 @@ internal class PracticeCursorHandler(private val scrollToStart: () -> Unit) : IC
         if (holding && startBeat != null && beatBounds.beat !== startBeat) return
         val bar = beatBounds.barBounds.masterBarBounds.visualBounds
         barCursor.setBounds(bar.x, bar.y, bar.w, bar.h)
+        onCursorChanged()
     }
 
     override fun placeBeatCursor(beatCursor: IContainer, beatBounds: BeatBounds, startBeatX: Double) {
@@ -69,6 +74,7 @@ internal class PracticeCursorHandler(private val scrollToStart: () -> Unit) : IC
         val x = (if (holding) beatBounds.onNotesX else startBeatX) - width / 2
         beatCursor.stopAnimation()
         beatCursor.setBounds(x, bar.y, width, bar.h)
+        onCursorChanged()
         if (scrollPending && (startBeat == null || beatBounds.beat === startBeat)) {
             scrollPending = false
             scrollToStart()

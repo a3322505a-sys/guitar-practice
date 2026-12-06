@@ -20,6 +20,15 @@ object SongLimits {
 }
 fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
+data class ManifestHeader(
+    val packageId: String,
+    val revision: Int,
+    val title: String,
+    val author: String,
+    val libraryCategory: String?,
+    val practiceTier: String?,
+)
+
 class SongReader(private val schema: SongSchema) {
     fun readInput(input: InputStream,cancel: ()->Unit = {}): ByteArray = input.use { stream ->
         val result=ByteArrayOutputStream(); val buffer=ByteArray(8192)
@@ -28,9 +37,46 @@ class SongReader(private val schema: SongSchema) {
             result.write(buffer,0,n)
         };result.toByteArray()
     }
-    fun read(bytes: ByteArray,builtin: Boolean = false,cancel: ()->Unit = {}): SongPackage {
+    /** Fast manifest-only peek for bundled revision checks and legacy catalogue fallbacks. */
+    fun readManifestHeader(bytes: ByteArray,cancel: ()->Unit = {}): ManifestHeader {
         musicCheck(bytes.size<=SongLimits.INPUT,"LIMIT","/container","Compressed input exceeds 16 MiB")
-        val central=centralDirectory(bytes)
+        var manifestBytes: ByteArray? = null
+        ZipInputStream(ByteArrayInputStream(bytes),Charsets.UTF_8).use { archive ->
+            while(true) {
+                cancel();val entry=archive.nextEntry ?: break
+                if(entry.name=="manifest.json") {
+                    val out=ByteArrayOutputStream();val buffer=ByteArray(4096)
+                    while(true) {
+                        cancel();val n=archive.read(buffer);if(n<0) break
+                        musicCheck(out.size()+n<=SongLimits.JSON,"LIMIT","/container/manifest.json","Inflated byte limit")
+                        out.write(buffer,0,n)
+                    }
+                    manifestBytes=out.toByteArray()
+                    break
+                }
+            }
+        }
+        val raw=manifestBytes ?: throw MusicError(Diagnostic("ZIP_FILES","/container","Missing manifest.json"))
+        val manifest=StrictJson.parse(raw).objectValue()
+        val display=manifest["display"].objectValue()
+        val extensions=manifest["extensions"]?.objectValue()
+        return ManifestHeader(
+            packageId=manifest.s("packageId"),
+            revision=manifest.i("revision"),
+            title=display.s("title"),
+            author=display.s("author"),
+            libraryCategory=(extensions?.get("library.category") as? String)?.takeIf { it=="song" || it=="teaching" },
+            practiceTier=(extensions?.get("practice.tier") as? String)?.takeIf { it=="daily" || it=="extra" },
+        )
+    }
+    /** Fast path for already-verified, SHA-256-checked stored packages when opening a single practice. */
+    internal fun readStored(bytes: ByteArray,cancel: ()->Unit = {}): SongPackage =
+        readInternal(bytes,builtin=false,cancel=cancel,validateAll=false)
+    fun read(bytes: ByteArray,builtin: Boolean = false,cancel: ()->Unit = {}): SongPackage =
+        readInternal(bytes,builtin=builtin,cancel=cancel,validateAll=true)
+    private fun readInternal(bytes: ByteArray,builtin: Boolean,cancel: ()->Unit,validateAll: Boolean): SongPackage {
+        musicCheck(bytes.size<=SongLimits.INPUT,"LIMIT","/container","Compressed input exceeds 16 MiB")
+        val central=if(validateAll) centralDirectory(bytes) else emptyList()
         val entries=mutableListOf<String>()
         val files=linkedMapOf<String,ByteArray>();var total=0
         ZipInputStream(ByteArrayInputStream(bytes),Charsets.UTF_8).use { archive ->
@@ -41,6 +87,7 @@ class SongReader(private val schema: SongSchema) {
                 val ignored=SongLimits.ignored(entry.name)
                 musicCheck(ignored || entry.name in SongLimits.FILES && !files.containsKey(entry.name),
                     "ZIP_ENTRY","/container/"+entry.name,"Unexpected/duplicate core file")
+                if(!validateAll && entry.name !in SongLimits.CORE) continue
                 val out=ByteArrayOutputStream();val buffer=ByteArray(8192)
                 while(true) {
                     cancel();val n=archive.read(buffer);if(n<0) break
@@ -51,40 +98,44 @@ class SongReader(private val schema: SongSchema) {
                 if(!ignored) files[entry.name]=out.toByteArray()
             }
         }
-        musicCheck(entries.sorted()==central.sorted(),"ZIP","/container","Local/central entries differ")
+        if(validateAll) musicCheck(entries.sorted()==central.sorted(),"ZIP","/container","Local/central entries differ")
         musicCheck(SongLimits.CORE.all { it in files },"ZIP_FILES","/container","Missing core JSON file")
         // Read only the three musical documents; ignore retired v1 audit metadata.
         val rawManifest=StrictJson.parse(files.getValue("manifest.json")).objectValue()
         val manifest=rawManifest.filterKeys { it in setOf("format","scoreSchemaVersion","packageId","revision","display","extensions") }.toMutableMap()
         manifest["formatVersion"]=mapOf("major" to java.math.BigDecimal(2), "minor" to java.math.BigDecimal.ZERO)
-        schema.validate("manifest",manifest)
+        if(validateAll) schema.validate("manifest",manifest)
         val warnings=mutableListOf<String>()
         var roots: Map<String,Map<String,Any?>> = linkedMapOf(
             "manifest.json" to manifest,
             "score.json" to StrictJson.parse(files.getValue("score.json")).objectValue(),
             "practices.json" to StrictJson.parse(files.getValue("practices.json")).objectValue())
-        roots.forEach { (name,data) -> schema.validate(name.removeSuffix(".json"),data,normalizing=name!="manifest.json") }
+        if(validateAll) roots.forEach { (name,data) -> schema.validate(name.removeSuffix(".json"),data,normalizing=name!="manifest.json") }
         roots=normalizeSong(roots,warnings)
-        roots.forEach { (name,data) -> schema.validate(name.removeSuffix(".json"),data) }
+        if(validateAll) roots.forEach { (name,data) -> schema.validate(name.removeSuffix(".json"),data) }
         val packageId=manifest.s("packageId")
         musicCheck(builtin || !packageId.startsWith("builtin."),"NAMESPACE","/manifest/packageId","Reserved built-in namespace")
         val score=SongCodec.score(roots.getValue("score.json"));val practices=SongCodec.practices(roots.getValue("practices.json"))
-        val derived=ScoreValidation.validate(score,practices)
+        val derived=if(validateAll) ScoreValidation.validate(score,practices) else emptySet()
         cancel()
-        val routes=FormCompiler.routes(score)
-        practices.forEach { cancel();PracticeCompiler.compile(score,it,routes=routes) }
+        if(validateAll) {
+            val routes=FormCompiler.routes(score)
+            practices.forEach { cancel();PracticeCompiler.compile(score,it,routes=routes) }
+        }
         val ids=practices.map { it.id }.toSet()
         val aliases=roots.getValue("practices.json").objects("aliases").associate { it.s("from") to it.s("to") }
-        musicCheck(aliases.size==roots.getValue("practices.json").objects("aliases").size,"ALIAS","/practices/aliases","Duplicate alias")
-        aliases.forEach { (from,to) ->
-            musicCheck(from !in ids && to in ids+aliases.keys,"ALIAS","/practices/aliases","Alias shadows practice or target missing")
-            val seen=mutableSetOf(from);var target=to
-            while(target in aliases) { musicCheck(seen.add(target),"ALIAS_CYCLE","/practices/aliases","Alias cycle");target=aliases.getValue(target) }
+        if(validateAll) {
+            musicCheck(aliases.size==roots.getValue("practices.json").objects("aliases").size,"ALIAS","/practices/aliases","Duplicate alias")
+            aliases.forEach { (from,to) ->
+                musicCheck(from !in ids && to in ids+aliases.keys,"ALIAS","/practices/aliases","Alias shadows practice or target missing")
+                val seen=mutableSetOf(from);var target=to
+                while(target in aliases) { musicCheck(seen.add(target),"ALIAS_CYCLE","/practices/aliases","Alias cycle");target=aliases.getValue(target) }
+            }
         }
         warnings+="使用既有吉他采样；泛音、推弦、连奏、揉弦和摇把的音色为采样近似。"
         val display=manifest["display"].objectValue()
         val extensions=manifest["extensions"]?.objectValue()
-        val libraryCategory=extensions?.get("library.category")?.textValue()
+        val libraryCategory=(extensions?.get("library.category") as? String)
             ?.takeIf { it=="song" || it=="teaching" }
         val practiceTier=(extensions?.get("practice.tier") as? String)
             ?.takeIf { it=="daily" || it=="extra" }

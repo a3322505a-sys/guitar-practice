@@ -55,15 +55,13 @@ class SongRepository(private val root: File,private val reader: SongReader,
     @Volatile private var history=listOf<Entry>()
     private var active=listOf<Entry>()
     @Volatile private var prepared: Map<String,Phrase> = emptyMap()
-    private val bundledSongs by lazy { bundled.toSortedMap().map { (_,open) ->
-        val bytes=reader.readInput(open()); bytes to reader.read(bytes)
-    }.also { songs -> musicCheck(songs.map { it.second.identity.packageId }.distinct().size==songs.size,
+    private val bundledHeaders by lazy { bundled.toSortedMap().map { (_,open) ->
+        val bytes=reader.readInput(open()); bytes to reader.readManifestHeader(bytes)
+    }.also { songs -> musicCheck(songs.map { it.second.packageId }.distinct().size==songs.size,
         "BUNDLE","/bundled","Duplicate bundled package") } }
     private var seeding=false
-    private val authors=mutableMapOf<String,String>()
-    private val libraryCategories=mutableMapOf<String,String?>()
-    private val practiceTiers=mutableMapOf<String,String?>()
-    private fun trusted(packageId: String)=bundledSongs.any { it.second.identity.packageId==packageId }
+    private val manifestHeaders=mutableMapOf<String,ManifestHeader>()
+    private fun trusted(packageId: String)=bundledHeaders.any { it.second.packageId==packageId }
     private fun entry(map: Map<String,Any?>): Entry {
         val id=map.s("packageId");val digest=map.s("digest")
         musicCheck(id.matches(Regex("[a-z][a-z0-9]*(\\.[a-z0-9][a-z0-9-]*)+")) && !id.startsWith("builtin.") &&
@@ -101,11 +99,10 @@ class SongRepository(private val root: File,private val reader: SongReader,
             if(!seeding) {
                 seeding=true
                 try {
-                    bundledSongs.forEach { (bytes,song) ->
-                        val pin=song.identity
-                        val known=history.filter { it.packageId==pin.packageId }
-                        if(known.any { it.revision>=pin.revision }) return@forEach
-                        commit(prepare(bytes.inputStream()))
+                    bundledHeaders.forEach { (bytes,header) ->
+                        val known=history.filter { it.packageId==header.packageId }
+                        if(known.any { it.revision>=header.revision }) return@forEach
+                        commitInternal(prepare(bytes.inputStream()),reloadAfter=false)
                     }
                 } finally { seeding=false }
             }
@@ -136,18 +133,19 @@ class SongRepository(private val root: File,private val reader: SongReader,
                     external+=phrases;chords+=songChords.distinctBy { listOf(it.name,it.frets,it.fingers,it.capoFret,it.openStringMidi) }
                     metadata.objects("aliases").forEach { alias -> aliases[PracticeKey(e.packageId,alias.s("from")).encoded]=PracticeKey(e.packageId,alias.s("to")).encoded }
                     metadata.objects("practices").filter { it.s("visibility")=="core" }.forEach { visible+=PracticeKey(e.packageId,it.s("id")).encoded }
+                    fun header() = manifestHeaders.getOrPut(e.digest) { reader.readManifestHeader(bytes) }
                     val category = if (metadata.containsKey("libraryCategory")) {
                         (metadata["libraryCategory"] as? String)?.takeIf { it == "song" || it == "teaching" }
                     } else {
-                        libraryCategories.getOrPut(e.digest) { reader.read(bytes).libraryCategory }
+                        header().libraryCategory
                     }
                     val tier = if (metadata.containsKey("practiceTier")) {
                         (metadata["practiceTier"] as? String)?.takeIf { it == "daily" || it == "extra" }
                     } else {
-                        practiceTiers.getOrPut(e.digest) { reader.read(bytes).practiceTier }
+                        header().practiceTier
                     }
                     packages+=SongRevision(e.pin,metadata.s("title"),metadata["author"] as? String
-                        ?: authors.getOrPut(e.digest) { reader.read(bytes).author },category,tier)
+                        ?: header().author,category,tier)
                     // catalogue.json is already written in PracticeSpec.order, including non-core practices.
                     packagePractices[e.packageId]=metadata.objects("practices").map { p ->
                         LibraryPractice(PracticeKey(e.packageId,p.s("id")),p.s("title"),p.s("goal"),
@@ -188,7 +186,10 @@ class SongRepository(private val root: File,private val reader: SongReader,
             ?.forEach { it.delete() }
     }
     @Synchronized fun commit(candidate: ImportCandidate,cancel: ()->Unit = {},
-        cancellation: ImportCancellation = ImportCancellation(),onCommitStarted: ()->Unit = {}): LibrarySnapshot {
+        cancellation: ImportCancellation = ImportCancellation(),onCommitStarted: ()->Unit = {}): LibrarySnapshot =
+        commitInternal(candidate,cancel,cancellation,onCommitStarted,reloadAfter=true)
+    private fun commitInternal(candidate: ImportCandidate,cancel: ()->Unit = {},
+        cancellation: ImportCancellation = ImportCancellation(),onCommitStarted: ()->Unit = {},reloadAfter: Boolean): LibrarySnapshot {
         synchronized(storageLock) {
           try {
             fun checkpoint() { cancellation.check();cancel() }
@@ -200,9 +201,10 @@ class SongRepository(private val root: File,private val reader: SongReader,
             val existing=history.firstOrNull { it.pin==id }
             val bytes=reader.readInput(candidate.stagingFile.inputStream(),::checkpoint)
             musicCheck(sha256(bytes)==id.digest,"HASH","/staging","Preview bytes changed")
-            // Validate again before publication; a preview is not a write exemption.
-            val verified=reader.read(bytes,cancel=::checkpoint)
-            var e=Entry(id.packageId,id.revision,id.digest,sha256(StrictJson.encode(metadata(verified))))
+            checkpoint()
+            // prepare() already validated the exact digest-matched bytes; reuse its verified model.
+            val meta=metadata(song)
+            var e=Entry(id.packageId,id.revision,id.digest,sha256(StrictJson.encode(meta)))
             val dest=file(e)
             if(dest.exists()) musicCheck(sha256(reader.readInput(dest.inputStream(),::checkpoint))==id.digest,"HASH","/revision","Immutable revision changed")
             val catalogue=File(dest.parentFile,"catalogue.json")
@@ -223,12 +225,12 @@ class SongRepository(private val root: File,private val reader: SongReader,
                     musicCheck(pending.renameTo(dest),"STORAGE","/revision","Cannot publish immutable file")
                 } finally { pending.delete() }
             }
-            writeMetadata(e,metadata(verified))
+            writeMetadata(e,meta)
             val nextHistory=history.filter { it.pin!=e.pin }+e
             val nextActive=active.filter { it.packageId!=id.packageId }+e
             writeIndex(nextActive,nextHistory)
             active=nextActive;history=nextHistory
-            return reload()
+            return if(reloadAfter) reload() else snapshot
           } finally { this.cancel(candidate) }
         }
     }
@@ -271,11 +273,13 @@ class SongRepository(private val root: File,private val reader: SongReader,
             val key=descriptor.assetKey ?: throw MusicError(Diagnostic("MISSING_PRACTICE","/practice", "曲目不存在或曲包已停用，请重新选择"))
             if(!descriptor.unprepared) return descriptor
             val entry=active.first { it.packageId==key.packageId }
-            val song=reader.read(reader.readInput(file(entry).inputStream(),cancel),cancel=cancel)
+            val bytes=reader.readInput(file(entry).inputStream(),cancel)
+            musicCheck(sha256(bytes)==entry.digest,"HASH","/revision","Stored revision digest mismatch")
+            val song=reader.readStored(bytes,cancel=cancel)
             val practice=song.practices.first { it.id==key.practiceId }
             val result=phrase(song,practice)
             val updated=prepared.toMutableMap()
-            if(updated.size>=3) updated.remove(updated.keys.first())
+            if(updated.size>=8) updated.remove(updated.keys.first())
             updated[result.id+"@"+song.identity.digest]=result
             while(updated.size>1 && updated.values.sumOf { it.sequence.performance.notes.size }>100000) updated.remove(updated.keys.first())
             prepared=updated.toMap()

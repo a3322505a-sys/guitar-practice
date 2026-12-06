@@ -199,4 +199,17 @@ class PackageLibraryTest {
         // Song tab always contains only non-teaching packages regardless of daily pinning.
         assertEquals(listOf("pkg.song-a", "pkg.song-b"), songTabPackages(all).map { it.id })
     }
+
+    @Test fun readManifestHeaderExtractsIdentityCategoryAndTierWithoutFullRead() {
+        val reader = SongReader(SongTestLibrary.schema())
+        val pkgBytes = packageWithExtensions(
+            "test.fast-header",
+            mapOf("library.category" to "teaching", "practice.tier" to "daily"),
+        )
+        val header = reader.readManifestHeader(pkgBytes)
+        assertEquals("test.fast-header", header.packageId)
+        assertEquals(1, header.revision)
+        assertEquals("teaching", header.libraryCategory)
+        assertEquals("daily", header.practiceTier)
+    }
 }

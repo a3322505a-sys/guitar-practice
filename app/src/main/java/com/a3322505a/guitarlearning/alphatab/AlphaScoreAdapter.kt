@@ -245,7 +245,9 @@ object AlphaScoreAdapter {
         val tsEvents = midi.tracks.flatMap { it.events.toList() }.filterIsInstance<TimeSignatureEvent>()
         tsEvents.forEach { event ->
             if (abs(event.tick) < 1e-6 && v0 != null) {
+                val eff0 = CountInPlan.effectiveMeter(v0.measure.meter)
                 event.numerator = CountInPlan.midiNumeratorFor(v0.measure.meter, leadIn0, countInMode).toDouble()
+                event.denominatorIndex = denominatorIndex(eff0.denominator)
             } else if (event.tick >= 1.0) {
                 val visitIndex = plan.visits.indexOfFirst {
                     it.start > Q.ZERO && abs(it.start.value() * 960.0 - event.tick) < 1e-6
@@ -253,14 +255,17 @@ object AlphaScoreAdapter {
                 if (visitIndex > 0) {
                     val visit = plan.visits[visitIndex]
                     val prev = plan.visits[visitIndex - 1]
+                    val eff = CountInPlan.effectiveMeter(visit.measure.meter)
                     event.numerator = CountInPlan.midiNumeratorFor(visit.measure.meter, Q.ZERO, countInMode).toDouble()
+                    event.denominatorIndex = denominatorIndex(eff.denominator)
                     // Shift before the bar boundary with enough margin to precede MidiFileSequencer's
                     // final synthesis microbuffer when mainSeek(barStartTime) runs before count-in.
                     event.tick = preSeekSafeTick(event.tick, prev.duration.value() * 960.0, prev.measure.meter.denominator)
                 }
             }
         }
-        if (v0 != null && CountInPlan.exactLeadInBeats(v0.measure.meter, leadIn0) > 0 && plan.visits.size >= 2) {
+        if (v0 != null && CountInPlan.effectiveMeter(v0.measure.meter) == v0.measure.meter &&
+            CountInPlan.exactLeadInBeats(v0.measure.meter, leadIn0) > 0 && plan.visits.size >= 2) {
             val v1 = plan.visits[1]
             val bar1Tick = v1.start.value() * 960.0
             val targetTick = preSeekSafeTick(bar1Tick, v0.duration.value() * 960.0, v0.measure.meter.denominator)
@@ -268,12 +273,13 @@ object AlphaScoreAdapter {
                 track.events.toList().any { it is TimeSignatureEvent && abs(it.tick - targetTick) < 1e-6 }
             }
             if (bar1Tick >= 1.0 && !restoredAtBar1) {
+                val eff1 = CountInPlan.effectiveMeter(v1.measure.meter)
                 midi.addEvent(
                     TimeSignatureEvent(
                         0.0,
                         targetTick,
                         CountInPlan.midiNumeratorFor(v1.measure.meter, Q.ZERO, countInMode).toDouble(),
-                        denominatorIndex(v1.measure.meter.denominator),
+                        denominatorIndex(eff1.denominator),
                         48.0,
                         8.0,
                     )

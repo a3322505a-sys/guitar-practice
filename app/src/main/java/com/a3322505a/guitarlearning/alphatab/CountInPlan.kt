@@ -89,20 +89,25 @@ data class CountInPlan(
             return if (count in 1 until meter.numerator) count else 0
         }
 
+        /** 极短分母拍号（如 9/32、7/16，分母 >= 16）不适合按分母逐拍打点，自动折算为 4/4 四分拍。 */
+        fun effectiveMeter(meter: Meter): Meter =
+            if (meter.denominator >= 16) Meter(4, 4, listOf(1, 1, 1, 1)) else meter
+
         /** 计算某小节作为起播点时，MIDI TimeSignatureEvent 应写入的预备拍总声数。 */
         fun midiNumeratorFor(
             meter: Meter,
             leadInQuarters: Q = Q.ZERO,
             mode: CountInMode = CountInMode.DEFAULT,
         ): Int {
+            val eff = effectiveMeter(meter)
             val baseClicks = when (mode) {
                 CountInMode.TWO_BEATS -> 2
                 CountInMode.FOUR_BEATS -> {
-                    val baseBars = if (meter.numerator <= 2) 2 else 1
-                    meter.numerator.coerceAtLeast(1) * baseBars
+                    val baseBars = if (eff.numerator <= 2) 2 else 1
+                    eff.numerator.coerceAtLeast(1) * baseBars
                 }
             }
-            val leadInBeats = exactLeadInBeats(meter, leadInQuarters)
+            val leadInBeats = if (eff == meter) exactLeadInBeats(meter, leadInQuarters) else 0
             return baseClicks + leadInBeats
         }
 
@@ -111,9 +116,10 @@ data class CountInPlan(
             leadInQuarters: Q = Q.ZERO,
             mode: CountInMode = CountInMode.DEFAULT,
         ): CountInPlan {
-            val n = meter.numerator.coerceAtLeast(1)
-            val leadIn = exactLeadInBeats(meter, leadInQuarters)
-            val accents = groupStartIndices(meter)
+            val eff = effectiveMeter(meter)
+            val n = eff.numerator.coerceAtLeast(1)
+            val leadIn = if (eff == meter) exactLeadInBeats(meter, leadInQuarters) else 0
+            val accents = groupStartIndices(eff)
             val raw = mutableListOf<CountInBeat>()
             var idx = 1
             val baseBars = when (mode) {
@@ -166,7 +172,7 @@ data class CountInPlan(
             }
             val finalBeats = raw.mapIndexed { i, b -> b.copy(isFinalBeat = i == raw.lastIndex) }
             return CountInPlan(
-                meter = meter,
+                meter = eff,
                 leadInBeats = leadIn,
                 entrySlotInBar = if (leadIn > 0) leadIn + 1 else 1,
                 beats = finalBeats,

@@ -60,6 +60,7 @@ internal interface EngineHost {
     fun stop()
     fun playBeat(beat: Beat)
     fun notifyScoreRendered()
+    fun notifyCursorMoved() {}
     fun resetScrollPosition()
     fun onMidiEventsPlayed(listener: (MidiEventsPlayedEventArgs) -> Unit)
     fun onError(listener: (Throwable) -> Unit)
@@ -124,6 +125,7 @@ private class AlphaTabEngineHost(private val view: AlphaTabView) : EngineHost {
     override fun stop() = api.stop()
     override fun playBeat(beat: Beat) = api.playBeat(beat)
     override fun notifyScoreRendered() { (view.parent as? PracticeScoreHost)?.notifyScoreRendered() }
+    override fun notifyCursorMoved() { (view.parent as? PracticeScoreHost)?.notifyCursorMoved() }
     override fun resetScrollPosition() { (view.parent as? PracticeScoreHost)?.resetScrollPosition() }
     override fun onMidiEventsPlayed(listener: (MidiEventsPlayedEventArgs) -> Unit) { api.midiEventsPlayed.on(listener) }
     override fun onError(listener: (Throwable) -> Unit) { api.error.on(listener) }
@@ -148,7 +150,10 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         .setOnAudioFocusChangeListener { if (it < 0) pause() }.build()
     private var view: AlphaTabView? = null
     private var host: EngineHost? = null
-    private val scoreCursor = PracticeCursorHandler { host?.scrollToCursor() }
+    private val scoreCursor = PracticeCursorHandler(
+        scrollToStart = { host?.scrollToCursor() },
+        onCursorChanged = { host?.notifyCursorMoved() },
+    )
     private var cursorTempoMap: CursorTempoMap? = null
     private var sourceTempoMap: CursorTempoMap? = null
     private var displayClock: CursorDisplayClock? = null

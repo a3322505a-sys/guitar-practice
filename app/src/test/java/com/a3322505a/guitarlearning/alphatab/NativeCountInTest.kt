@@ -541,6 +541,80 @@ class NativeCountInTest {
         }
     }
 
+    @Test fun extremeDenominatorMeterNormalizesCountInToQuarterNotePulse() {
+        val m932 = Meter(9, 32, List(9) { 1 })
+        val plan4 = CountInPlan.forMeter(m932, Q.ZERO, CountInMode.FOUR_BEATS)
+        assertEquals(Meter(4, 4, listOf(1, 1, 1, 1)), plan4.meter)
+        assertEquals(4, plan4.totalClicks)
+        assertEquals(4, CountInPlan.midiNumeratorFor(m932, Q.ZERO, CountInMode.FOUR_BEATS))
+
+        val plan2 = CountInPlan.forMeter(m932, Q.ZERO, CountInMode.TWO_BEATS)
+        assertEquals(2, plan2.totalClicks)
+        assertEquals(2, CountInPlan.midiNumeratorFor(m932, Q.ZERO, CountInMode.TWO_BEATS))
+
+        // Verify adaptMidi rewrites TimeSignatureEvent denominatorIndex from 32nd (5) to quarter (2).
+        val scoreDoc = ScoreDocument(
+            documentId = "doc-932",
+            measures = listOf(
+                Measure("m1", "1", m932, Q(9, 8)),
+                Measure("m2", "2", Meter(5, 4, listOf(1, 1, 1, 1, 1)), Q(5, 1)),
+            ),
+            tracks = listOf(ScoreTrack("g", "Guitar", listOf(64, 59, 55, 50, 45, 40), capo = 0)),
+            voices = listOf(
+                ScoreVoice(
+                    "v0",
+                    "g",
+                    listOf(
+                        ScoreEvent(
+                            id = "e1",
+                            measureId = "m2",
+                            onset = Q.ZERO,
+                            duration = Q(1, 1),
+                            written = WrittenValue(4, 0, emptyList()),
+                            notes = listOf(ScoreNote("n1", 1, 3, 67, false)),
+                        )
+                    ),
+                )
+            ),
+            tuplets = emptyList(),
+            relations = emptyList(),
+            tempos = listOf(ScoreTempo(Q.ZERO, Q(1, 1), 105.0)),
+            dynamics = emptyList(),
+            swing = emptyList(),
+            form = Form(),
+            voicings = emptyList(),
+            harmonies = emptyList(),
+        )
+        val practice = PracticeSpec(
+            id = "p1",
+            title = "Test",
+            goal = "Test",
+            mainTrackId = "g",
+            mixTrackIds = listOf("g"),
+            segments = listOf(PracticeSegment(Coordinate("m1", Q.ZERO), Coordinate("m2", Q(5, 1)), "written")),
+            suggestedTempo = 105,
+        )
+        val compiled = PracticeCompiler.compile(scoreDoc, practice)
+        val model = AlphaScoreAdapter.fromPlan(compiled)
+        val midi = MidiFile()
+        val generator = MidiFileGenerator(model, AlphaScoreAdapter.settings(), AlphaSynthMidiFileHandler(midi))
+        generator.applyTranspositionPitches = false
+        generator.generate()
+        AlphaScoreAdapter.adaptMidi(model, midi, CountInMode.FOUR_BEATS)
+        val tsAt0 = midi.tracks.flatMap { it.events.toList() }
+            .filterIsInstance<alphaTab.midi.TimeSignatureEvent>()
+            .first { abs(it.tick) < 1e-6 }
+        assertEquals(4.0, tsAt0.numerator, 1e-6)
+        assertEquals(2.0, tsAt0.denominatorIndex, 1e-6)
+    }
+
+    @Test fun imprisonedXiiStartsDirectlyOnFiveFourWithoutSpacerMeasure() {
+        val phrase = SongTestLibrary.repository.resolve(PracticeKey("local.imprisoned-xii-lead-gp", "full").encoded)
+        val firstVisit = phrase.sequence.performance.visits.first()
+        assertEquals(Meter(5, 4, listOf(1, 1, 1, 1, 1)), firstVisit.measure.meter)
+        assertEquals(5, CountInPlan.forMeter(firstVisit.measure.meter, Q.ZERO, CountInMode.FOUR_BEATS).totalClicks)
+    }
+
     private class FakeEngineHost : EngineHost {
         override var settings: Settings = AlphaScoreAdapter.settings()
         override var tracks: List<Track> = emptyList()

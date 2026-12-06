@@ -135,4 +135,62 @@ class NativeScoreInputTest {
 
         controller.pause().stop().destroy()
     }
+
+    @Test fun cursorMovedSynchronizesCursorWrapperAndBeatCursorWithoutParentRelayout() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
+        lateinit var surface: FakeRenderSurface
+        lateinit var cursorWrapper: RelativeLayout
+        lateinit var beatCursor: View
+        val host = PracticeScoreHost(activity) { ctx ->
+            HorizontalScrollView(ctx).apply {
+                id = net.alphatab.R.id.outerScroll
+                val vertical = ScrollView(ctx).apply {
+                    id = net.alphatab.R.id.innerScroll
+                    val wrapper = RelativeLayout(ctx).apply {
+                        id = net.alphatab.R.id.renderWrapper
+                        surface = FakeRenderSurface(ctx).apply {
+                            id = net.alphatab.R.id.renderSurface
+                            totalWidth = 1000
+                            totalHeight = 1600
+                        }
+                        addView(surface, RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                        cursorWrapper = RelativeLayout(ctx).apply {
+                            beatCursor = View(ctx).apply {
+                                layoutParams = RelativeLayout.LayoutParams(12, 80).apply { setMargins(20, 40, 0, 0) }
+                            }
+                            addView(beatCursor)
+                        }
+                        // Start cursorWrapper undersized (0x0) as happens before a parent resize in landscape/tablet.
+                        addView(cursorWrapper, RelativeLayout.LayoutParams(0, 0))
+                    }
+                    addView(wrapper, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                }
+                addView(vertical, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
+        }
+        activity.setContentView(host)
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.EXACTLY)
+        host.measure(widthSpec, heightSpec)
+        host.layout(0, 0, 1000, 500)
+
+        // Mutate beatCursor LayoutParams as AlphaTab AndroidViewContainer.setBounds() does,
+        // without triggering any parent Compose relayout.
+        val lp = beatCursor.layoutParams as RelativeLayout.LayoutParams
+        lp.setMargins(240, 120, 0, 0)
+        lp.width = 18
+        lp.height = 96
+        host.notifyCursorMoved()
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(1000, cursorWrapper.width)
+        assertEquals(1600, cursorWrapper.height)
+        assertEquals(240, beatCursor.left)
+        assertEquals(120, beatCursor.top)
+        assertEquals(258, beatCursor.right)
+        assertEquals(216, beatCursor.bottom)
+
+        controller.pause().stop().destroy()
+    }
 }

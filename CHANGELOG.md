@@ -4,6 +4,36 @@
 
 ---
 
+## 2026-12-06 · 曲库加载提速、极短拍号预备拍兜底、横屏光标修复与深木指板图标（v1.4.19）
+
+### 调整原因
+1. 预装曲包扩充至 20 首且 v1.4.18 引入 `practiceTier` 兼容回退后，每次冷启动会重复对预装与已装曲包执行约 40 次全量解压、双遍 Schema 校验与全练习编译；导入新包与点开单曲也存在重复全量校验与全包练习编译，导致启动与载入耗时明显拉长。
+2. 《Imprisoned XII》第 1 小节包含原 GP 谱遗留的 `9/32` 空白对齐小节，直接按分母打预备拍会导致 0.64 秒内连打 9 下；同类极短分母拍号缺少通用兜底。
+3. 横屏/平板固定尺寸 `AndroidView` 下，AlphaTab 光标层仅依赖 `LayoutParams + requestLayout()`，易被 Compose 吞掉或因 `cursorWrapper` 未同步尺寸导致开播时橙色光标停滞，直至展开/收起指板触发外层尺寸变化才恢复。
+4. 原青绿渐变拨片图标配色与通用感偏重，替换为更具器乐实体质感的深木指板设计。
+
+### 具体改动
+1. **曲库启动、导入与选曲全链路提速（`StrictJson.kt`、`SongReader.kt`、`SongRepository.kt`）**：
+   - `SongSchema` 缓存已编译 `Regex`，避免校验时重复构造正则表达式对象。
+   - `SongReader` 新增轻量 `readManifestHeader()`（仅解压 `manifest.json`）与已验真包单曲快读路径 `readStored()`。
+   - `SongRepository` 预装检查与老版 `catalogue.json` 缺失字段回退改用 `readManifestHeader()`；首次批量种包仅在收尾执行一次 `reload()`；`commit()` 校验 staging 字节 SHA-256 一致后复用 `prepare()` 已验模型，免二次全量校验；`resolve()` 校验 SHA-256 后仅编译所选单段练习，并将已编译缓存上限提升至 8。
+2. **极短拍号预备拍通用兜底 & 清理《Imprisoned XII》空白首小节（`CountInPlan.kt`、`AlphaScoreAdapter.kt`、`imprisoned-xii.gpractice`）**：
+   - `CountInPlan.effectiveMeter()` 将 `denominator >= 16` 的极短拍号统一折算为 4/4 四分拍预备拍，并在 `AlphaScoreAdapter.adaptMidi()` 同步改写 `TimeSignatureEvent.denominatorIndex`。
+   - 清理 `imprisoned-xii.gpractice` 第 1 小节 `9/32` 纯空白对齐小节，修订号升至 rev 5，直接从 `5/4` 正文开弹。
+3. **横屏/平板光标布局直同步（`NativeScore.kt`、`PracticeCursorHandler.kt`、`AlphaPlayback.kt`）**：
+   - `PracticeScoreHost` 新增 `notifyCursorMoved()` / `applyCursorLayout()`，在 `refreshViewport()` 与每次光标位置变更后直接对齐 `cursorWrapper` 尺寸并按最新 `LayoutParams` 局部 `measure/layout + invalidate` 光标视图，不再依赖 `requestLayout()` 穿透 Compose。
+4. **全新深木指板自适应图标（`res/drawable/ic_launcher_*.xml`）**：
+   - 替换为深胡桃木/炭黑底 + 象牙琴枕 + 4 根渐粗琴弦 + 朱砂橘高亮主音指位点，同步重绘无重叠单色层。
+5. **单测与版本**：
+   - 补齐 `NativeCountInTest`（极短拍号折算与 `Imprisoned XII` 首小节校验）与 `NativeScoreInputTest`（无外层重排时光标同步布局测试）；版本递增至 `versionCode = 129`、`versionName = "1.4.19"`。
+
+### 预期效果
+- 冷启动载入曲库、导入新曲包与切换单曲显著提速，老版本升级用户无需重建曲库即可生效。
+- 任意含极短分母拍号的曲谱均可正常打四分拍预备拍，《Imprisoned XII》直接从 `5/4` 正式小节进入。
+- 横屏/平板开播即顺滑走动橙色光标，无需切换指板触发重排。
+
+---
+
 ## 2026-12-06 · 首页「练习 / 曲目」双页模式、每日必练分层与全新自适应图标（v1.4.18）
 
 ### 调整原因

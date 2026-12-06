@@ -34,6 +34,12 @@ internal class PracticeScoreHost(
     private var viewport: List<Int>? = null
     private var framePending = false
     private var forceFrame = false
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var cursorSyncPending = false
+    private val cursorSyncTask = Runnable {
+        cursorSyncPending = false
+        applyCursorLayout()
+    }
     private val touchGate = ScoreTouchGate(ViewConfiguration.get(context).scaledTouchSlop) {
         val cancel = MotionEvent.obtain(0L, android.os.SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
         super.dispatchTouchEvent(cancel)
@@ -58,6 +64,54 @@ internal class PracticeScoreHost(
     }
     internal fun notifyBecameVisible() {
         scheduleViewportRefresh(force = true)
+    }
+    internal fun notifyCursorMoved() {
+        if (!isAttachedToWindow) return
+        if (!cursorSyncPending) {
+            cursorSyncPending = true
+            // Run strictly after AlphaTab's AndroidUiFacade main-looper setBounds() in FIFO order.
+            mainHandler.post(cursorSyncTask)
+        }
+    }
+    internal fun applyCursorLayout() {
+        if (!isAttachedToWindow) return
+        val wrapper = nativeView.findViewById<android.view.ViewGroup>(net.alphatab.R.id.renderWrapper) ?: return
+        val surface = nativeView.findViewById<View>(net.alphatab.R.id.renderSurface)
+        val targetW = maxOf(wrapper.width, wrapper.measuredWidth, surface?.width ?: 0, surface?.measuredWidth ?: 0)
+        val targetH = maxOf(wrapper.height, wrapper.measuredHeight, surface?.height ?: 0, surface?.measuredHeight ?: 0)
+        if (targetW <= 0 || targetH <= 0) return
+        for (i in 0 until wrapper.childCount) {
+            val child = wrapper.getChildAt(i)
+            if (child === surface || child !is android.view.ViewGroup) continue
+            var changed = false
+            if (child.width != targetW || child.height != targetH) {
+                child.measure(
+                    MeasureSpec.makeMeasureSpec(targetW, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(targetH, MeasureSpec.EXACTLY),
+                )
+                child.layout(0, 0, targetW, targetH)
+                changed = true
+            }
+            for (j in 0 until child.childCount) {
+                val cursor = child.getChildAt(j)
+                val lp = cursor.layoutParams as? android.view.ViewGroup.MarginLayoutParams ?: continue
+                val w = lp.width.coerceAtLeast(0)
+                val h = lp.height.coerceAtLeast(0)
+                val l = lp.leftMargin
+                val t = lp.topMargin
+                val r = l + w
+                val b = t + h
+                if (cursor.left != l || cursor.top != t || cursor.right != r || cursor.bottom != b) {
+                    cursor.measure(
+                        MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY),
+                    )
+                    cursor.layout(l, t, r, b)
+                    changed = true
+                }
+            }
+            if (changed) child.invalidate()
+        }
     }
     internal fun resetScrollPosition() {
         viewport = null
@@ -122,6 +176,7 @@ internal class PracticeScoreHost(
             surface.layout(surface.left, surface.top, surface.right, surface.bottom)
             viewportSyncs++
         }
+        applyCursorLayout()
         surface.postInvalidateOnAnimation()
     }
     private val viewportObserver = android.view.ViewTreeObserver.OnScrollChangedListener {
@@ -153,6 +208,8 @@ internal class PracticeScoreHost(
     override fun onDetachedFromWindow() {
         if (refreshViewport) viewTreeObserver.removeOnScrollChangedListener(viewportObserver)
         removeCallbacks(viewportFrame)
+        mainHandler.removeCallbacks(cursorSyncTask)
+        cursorSyncPending = false
         framePending = false
         forceFrame = false
         viewport = null

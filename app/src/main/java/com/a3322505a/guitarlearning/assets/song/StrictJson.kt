@@ -133,6 +133,8 @@ class SongSchema(load: (String)->ByteArray) {
         .associateWith { StrictJson.parse(load(it+".schema.json")).objectValue() } }
     private val v2Manifest by lazy { StrictJson.parse(load("manifest-v2.schema.json")).objectValue() }
     private val inferred = setOf("tuplets","relations","tempos","dynamics","swing","form","voicings","harmonies","midi","written","mixTrackIds","aliases")
+    private val regexCache = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+    private fun regex(pattern: String): Regex = regexCache.computeIfAbsent(pattern) { Regex(it) }
     fun validate(name: String, data: Any?, normalizing: Boolean = false) {
         val rule=if(name=="manifest") v2Manifest else schemas.getValue(name)
         visit(rule,data,"/"+name,rule,normalizing)
@@ -164,7 +166,7 @@ class SongSchema(load: (String)->ByteArray) {
                 (schema["required"] as? List<*>)?.forEach { musicCheck(map.containsKey(it) || normalizing && it in inferred,"SCHEMA",path+"/"+it,"Missing field "+it) }
                 (schema["maxProperties"] as? BigDecimal)?.let { check(map.size<=it.toInt(),"Too many properties") }
                 map.forEach { (key,value) ->
-                    val rule=properties[key] ?: patterns.entries.firstOrNull { Regex(it.key).containsMatchIn(key) }?.value
+                    val rule=properties[key] ?: patterns.entries.firstOrNull { regex(it.key).containsMatchIn(key) }?.value
                     val pointer=path+"/"+key.replace("~","~0").replace("/","~1")
                     if(rule==null) musicCheck(schema["additionalProperties"]!=false,"SCHEMA",pointer,"Unknown field")
                     else visit(rule.objectValue(),value,pointer,root,normalizing)
@@ -180,7 +182,7 @@ class SongSchema(load: (String)->ByteArray) {
                 check(data is String,"Expected string"); val text=data.textValue()
                 (schema["minLength"] as? BigDecimal)?.let { check(text.codePointCount(0,text.length)>=it.toInt(),"Text too short") }
                 (schema["maxLength"] as? BigDecimal)?.let { check(text.codePointCount(0,text.length)<=it.toInt(),"Text too long") }
-                (schema["pattern"] as? String)?.let { check(Regex(it).containsMatchIn(text),"Invalid identifier") }
+                (schema["pattern"] as? String)?.let { check(regex(it).containsMatchIn(text),"Invalid identifier") }
             }
             "number","integer" -> {
                 check(data is BigDecimal,"Expected number"); val number=data as BigDecimal

@@ -5,60 +5,79 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle grounding shadow -->
+    <!-- Subtle grounding shadow under fretboard -->
     <path
-        android:pathData="M54,28.8 C65.2,28.8 77,33.6 77,43.2 C77,54.6 71.2,68.8 58.6,80.8 C56.2,83.2 51.8,83.2 49.4,80.8 C36.8,68.8 31,54.6 31,43.2 C31,33.6 42.8,28.8 54,28.8 Z"
-        android:fillColor="#29032224" />
-    <!-- Warm ivory geometric guitar pick -->
-    <path android:pathData="M54,27 C65.5,27 77.4,32 77.4,41.6 C77.4,53.2 71.4,67.6 58.6,79.4 C56.2,81.8 51.8,81.8 49.4,79.4 C36.6,67.6 30.6,53.2 30.6,41.6 C30.6,32 42.5,27 54,27 Z">
+        android:pathData="M34,35.8 L74,35.8 C78.42,35.8 82,39.38 82,43.8 L82,67.8 C82,72.22 78.42,75.8 74,75.8 L34,75.8 C29.58,75.8 26,72.22 26,67.8 L26,43.8 C26,39.38 29.58,35.8 34,35.8 Z"
+        android:fillColor="#47090706" />
+    <!-- Rosewood fretboard body -->
+    <path android:pathData="M34,34 L74,34 C78.42,34 82,37.58 82,42 L82,66 C82,70.42 78.42,74 74,74 L34,74 C29.58,74 26,70.42 26,66 L26,42 C26,37.58 29.58,34 34,34 Z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="linear"
-                android:startX="36"
-                android:startY="28"
-                android:endX="72"
-                android:endY="80">
-                <item android:offset="0" android:color="#FFFFFDF7" />
-                <item android:offset="1" android:color="#FFF3EADF" />
+                android:startX="26"
+                android:startY="34"
+                android:endX="82"
+                android:endY="74">
+                <item android:offset="0" android:color="#FF47342B" />
+                <item android:offset="1" android:color="#FF2F221C" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Delicate inner rim highlight for subtle depth -->
+    <!-- Top rim sheen -->
     <path
-        android:pathData="M54,28.6 C64.8,28.6 75.8,33.2 75.8,41.8 C75.8,52.8 70.1,66.5 57.8,77.9 C55.8,79.9 52.2,79.9 50.2,77.9 C37.9,66.5 32.2,52.8 32.2,41.8 C32.2,33.2 43.2,28.6 54,28.6 Z"
-        android:strokeColor="#99FFFFFF"
+        android:pathData="M34,34.8 L74,34.8 C77.98,34.8 81.2,38.02 81.2,42 L81.2,66 C81.2,69.98 77.98,73.2 74,73.2 L34,73.2 C30.02,73.2 26.8,69.98 26.8,66 L26.8,42 C26.8,38.02 30.02,34.8 34,34.8 Z"
+        android:strokeColor="#33FFF3E6"
         android:strokeWidth="1.0" />
-    <!-- Subtle soundhole acoustic recess tint -->
+    <!-- Ivory bone nut on the left edge -->
     <path
-        android:pathData="M54,39.25 C59.66,39.25 64.25,43.84 64.25,49.5 C64.25,55.16 59.66,59.75 54,59.75 C48.34,59.75 43.75,55.16 43.75,49.5 C43.75,43.84 48.34,39.25 54,39.25 Z"
-        android:fillColor="#140B5A59" />
-    <!-- 3 crisp guitar strings -->
+        android:pathData="M33.2,34 L34.6,34 L34.6,74 L33.2,74 C29.22,74 26,70.78 26,66.8 L26,41.2 C26,37.22 29.22,34 33.2,34 Z"
+        android:fillColor="#FFF4EAD9" />
+    <!-- Fret wires -->
     <path
-        android:pathData="M49,32.8 L49,67.8"
-        android:strokeColor="#FF0B5A59"
+        android:pathData="M50.2,35.4 L50.2,72.6"
+        android:strokeColor="#FFA59585"
         android:strokeWidth="1.9"
         android:strokeLineCap="round" />
     <path
-        android:pathData="M54,32.8 L54,67.8"
-        android:strokeColor="#FF0B5A59"
+        android:pathData="M66.2,35.4 L66.2,72.6"
+        android:strokeColor="#FFA59585"
         android:strokeWidth="1.9"
         android:strokeLineCap="round" />
+    <!-- 4 graduated guitar strings (thin treble to wound bass) -->
     <path
-        android:pathData="M59,32.8 L59,67.8"
-        android:strokeColor="#FF0B5A59"
-        android:strokeWidth="1.9"
-        android:strokeLineCap="round" />
-    <!-- Soundhole ring -->
+        android:pathData="M34.6,41.4 L80.8,41.4"
+        android:strokeColor="#FFE9DAC5"
+        android:strokeWidth="1.35" />
     <path
-        android:pathData="M54,38.1 C60.3,38.1 65.4,43.2 65.4,49.5 C65.4,55.8 60.3,60.9 54,60.9 C47.7,60.9 42.6,55.8 42.6,49.5 C42.6,43.2 47.7,38.1 54,38.1 Z"
-        android:strokeColor="#FF0B5A59"
+        android:pathData="M34.6,49.8 L80.8,49.8"
+        android:strokeColor="#FFE2CFAF"
+        android:strokeWidth="1.65" />
+    <path
+        android:pathData="M34.6,58.2 L80.8,58.2"
+        android:strokeColor="#FFD6BE9A"
+        android:strokeWidth="1.95" />
+    <path
+        android:pathData="M34.6,66.6 L80.8,66.6"
+        android:strokeColor="#FFC8AC84"
         android:strokeWidth="2.3" />
-    <!-- Ivory halo separating note dot from string -->
+    <!-- Chord tone dot (fret 1, string 3) -->
     <path
-        android:pathData="M59,45.1 C61.43,45.1 63.4,47.07 63.4,49.5 C63.4,51.93 61.43,53.9 59,53.9 C56.57,53.9 54.6,51.93 54.6,49.5 C54.6,47.07 56.57,45.1 59,45.1 Z"
-        android:fillColor="#FFFFFBF2" />
-    <!-- Warm orange highlight note dot -->
+        android:pathData="M42.4,54.2 C44.61,54.2 46.4,55.99 46.4,58.2 C46.4,60.41 44.61,62.2 42.4,62.2 C40.19,62.2 38.4,60.41 38.4,58.2 C38.4,55.99 40.19,54.2 42.4,54.2 Z"
+        android:fillColor="#FFF7EFE3" />
+    <!-- Chord tone dot (fret 3, string 1) -->
     <path
-        android:pathData="M59,46.3 C60.77,46.3 62.2,47.73 62.2,49.5 C62.2,51.27 60.77,52.7 59,52.7 C57.23,52.7 55.8,51.27 55.8,49.5 C55.8,47.73 57.23,46.3 59,46.3 Z"
-        android:fillColor="#FFF28C38" />
+        android:pathData="M73.8,37.4 C76.01,37.4 77.8,39.19 77.8,41.4 C77.8,43.61 76.01,45.4 73.8,45.4 C71.59,45.4 69.8,43.61 69.8,41.4 C69.8,39.19 71.59,37.4 73.8,37.4 Z"
+        android:fillColor="#FFF7EFE3" />
+    <!-- Hero active root dot halo (fret 2, string 2) -->
+    <path
+        android:pathData="M58.2,43.4 C61.73,43.4 64.6,46.27 64.6,49.8 C64.6,53.33 61.73,56.2 58.2,56.2 C54.67,56.2 51.8,53.33 51.8,49.8 C51.8,46.27 54.67,43.4 58.2,43.4 Z"
+        android:fillColor="#40F06430" />
+    <!-- Hero active root dot (vermilion orange) -->
+    <path
+        android:pathData="M58.2,44.7 C61.02,44.7 63.3,46.98 63.3,49.8 C63.3,52.62 61.02,54.9 58.2,54.9 C55.38,54.9 53.1,52.62 53.1,49.8 C53.1,46.98 55.38,44.7 58.2,44.7 Z"
+        android:fillColor="#FFF06430" />
+    <!-- Inner specular dot -->
+    <path
+        android:pathData="M58.2,48.1 C59.14,48.1 59.9,48.86 59.9,49.8 C59.9,50.74 59.14,51.5 58.2,51.5 C57.26,51.5 56.5,50.74 56.5,49.8 C56.5,48.86 57.26,48.1 58.2,48.1 Z"
+        android:fillColor="#FFFFF5EB" />
 </vector>
