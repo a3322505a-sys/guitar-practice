@@ -66,6 +66,9 @@ internal fun PracticeWorkbench(
     val store = remember { PhraseSettingsStore(preferences, repository::named) }
     var recent by remember { mutableStateOf(store.recent()) }
     var favorites by remember { mutableStateOf(store.favorites()) }
+    var savedDailyIds by remember { mutableStateOf(store.dailyPracticeIds()) }
+    val dailyIds = remember(packages, savedDailyIds) { effectiveDailyPracticeIds(packages, savedDailyIds) }
+    var libraryPage by rememberSaveable { mutableIntStateOf(0) }
     var focusedPackageId by remember { mutableStateOf<String?>(null) }
     var quickSwitchOpen by remember { mutableStateOf(false) }
     var carryLooping by remember { mutableStateOf<Boolean?>(null) }
@@ -289,8 +292,24 @@ internal fun PracticeWorkbench(
                         StageCountInCue(cue)
                     }
                 }
-                if (libraryVisible) PackageLibraryScreen(packages, ready, phraseId, ::selectPractice, { managementOpen = true },
-                    recent, favorites, { id -> store.favorite(id, id !in favorites); favorites = store.favorites() }, focusedPackageId)
+                if (libraryVisible) PackageLibraryScreen(
+                    packages = packages,
+                    ready = ready,
+                    selectedPracticeId = phraseId,
+                    onPractice = ::selectPractice,
+                    onManage = { managementOpen = true },
+                    recent = recent,
+                    favorites = favorites,
+                    onFavorite = { id -> store.favorite(id, id !in favorites); favorites = store.favorites() },
+                    focusedPackageId = focusedPackageId,
+                    dailyIds = dailyIds,
+                    onToggleDaily = { id, enabled ->
+                        store.setDailyPractice(id, enabled, dailyIds)
+                        savedDailyIds = store.dailyPracticeIds()
+                    },
+                    initialPage = libraryPage,
+                    onPageChange = { libraryPage = it },
+                )
                 if (quickSwitchOpen) QuickPackageSheet(packages, recent, favorites, ::selectPractice, ::openLibrary, { quickSwitchOpen = false })
                 if (managementOpen) SongLibrary(repository, { updated ->
                     snapshot = updated

@@ -50,6 +50,15 @@ class PhraseSettingsStore(private val prefs: SharedPreferences,private val resol
         if(enabled) next.add(packageId) else next.remove(packageId)
         prefs.edit().putStringSet("library-favorites",next).apply()
     }
+    fun dailyPracticeIds(): Set<String>? =
+        if (!prefs.getBoolean("library-daily-practice-set", false)) null
+        else prefs.getStringSet("library-daily-practice", emptySet()).orEmpty().toSet()
+    fun setDailyPractice(packageId: String, enabled: Boolean, currentEffective: Set<String>) {
+        val next = (dailyPracticeIds() ?: currentEffective).toMutableSet()
+        if (enabled) next.add(packageId) else next.remove(packageId)
+        prefs.edit().putBoolean("library-daily-practice-set", true)
+            .putStringSet("library-daily-practice", next).apply()
+    }
     fun hasSavedSettings(phrase: Phrase): Boolean = phrase.assetKey?.let {
         val prefix=assetPrefix(phrase)
         listOf("targetBpm", "bpm", "sourceTempo", "speedPercent", "multiplier", "repeats").any { key -> prefs.contains(prefix+key) }

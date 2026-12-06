@@ -41,7 +41,17 @@ class UnifiedStageRenderTest {
             compose.onAllNodesWithTag("practice-library-ready").fetchSemanticsNodes().isNotEmpty()
         }
     }
+    private fun switchToSongsTab() {
+        if (compose.onAllNodesWithTag("library-list").fetchSemanticsNodes().isEmpty()) {
+            compose.onNode(hasText("曲目") and hasAnyAncestor(hasTestTag("library-tabs"))).performClick()
+            compose.waitUntil(10000) {
+                compose.onAllNodesWithTag("library-list").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.waitForIdle()
+        }
+    }
     private fun selectShayou(): LibraryPractice {
+        switchToSongsTab()
         val practice = packageCards(SongTestLibrary.repository.snapshot)
             .single { it.id == "local.shayou" }.practices.first()
         compose.onNodeWithTag("library-list").performScrollToKey("local.shayou")
@@ -83,6 +93,7 @@ class UnifiedStageRenderTest {
     }
     @Test fun packageSelectionTitleMenuAndBackUseTheSamePracticeIdentities() {
         start()
+        switchToSongsTab()
         val first = packageCards(SongTestLibrary.repository.snapshot).single { it.id == "local.shayou" }.practices.first()
         compose.onNodeWithTag("library-list").performScrollToKey("local.shayou")
         compose.onNodeWithTag("favorite-local.shayou").performScrollTo().performClick()
@@ -234,6 +245,93 @@ class UnifiedStageRenderTest {
         val after = compose.onNodeWithTag("score-viewport").fetchSemanticsNode().boundsInRoot
         assertTrue(after.height > before.height + 100)
         capture("tablet-folded")
+    }
+    @Test fun libraryDefaultsToPracticeTabAndSongsTabExcludesTeachingPackages() {
+        val prefs = compose.activity.getSharedPreferences("practice-settings", 0)
+        prefs.edit().clear().commit()
+        start()
+        compose.onNodeWithTag("practice-library-list").assertIsDisplayed()
+        switchToSongsTab()
+        compose.onNodeWithTag("library-list").assertIsDisplayed()
+        compose.onNodeWithTag("library-list").performScrollToKey("local.shayou")
+        compose.onNodeWithTag("package-local.shayou").assertIsDisplayed()
+        val teachingIds = packageCards(SongTestLibrary.repository.snapshot).filter { it.isTeaching }.map { it.id }
+        assertTrue(teachingIds.isNotEmpty())
+        teachingIds.forEach { id ->
+            compose.onNodeWithTag("package-$id").assertDoesNotExist()
+        }
+    }
+    @Test fun dailyPracticeCardIsTallerThanExtraPracticeCard() {
+        val prefs = compose.activity.getSharedPreferences("practice-settings", 0)
+        prefs.edit().clear().commit()
+        start()
+        val all = packageCards(SongTestLibrary.repository.snapshot)
+        val teaching = all.filter { it.isTeaching }
+        assertTrue("Expected at least two teaching packages", teaching.size >= 2)
+        val initialDaily = effectiveDailyPracticeIds(all, null)
+        val dailyId: String
+        val extraId: String
+        when {
+            initialDaily.isEmpty() -> {
+                dailyId = teaching[0].id
+                extraId = teaching[1].id
+                compose.onNodeWithTag("practice-library-list").performScrollToKey("extra-$dailyId")
+                compose.onNodeWithTag("extra-menu-$dailyId").performClick()
+                compose.onNodeWithText("设为每日必练").performClick()
+            }
+            teaching.none { it.id !in initialDaily } -> {
+                dailyId = teaching.first().id
+                extraId = teaching.last().id
+                compose.onNodeWithTag("practice-library-list").performScrollToKey("daily-$extraId")
+                compose.onNodeWithTag("daily-menu-$extraId").performClick()
+                compose.onNodeWithText("移至加练").performClick()
+            }
+            else -> {
+                dailyId = initialDaily.first()
+                extraId = teaching.first { it.id !in initialDaily }.id
+            }
+        }
+        compose.onNodeWithTag("practice-library-list").performScrollToKey("daily-$dailyId")
+        val dailyHeight = compose.onNodeWithTag("daily-card-$dailyId").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.height
+        compose.onNodeWithTag("practice-library-list").performScrollToKey("extra-$extraId")
+        val extraHeight = compose.onNodeWithTag("extra-card-$extraId").assertIsDisplayed().fetchSemanticsNode().boundsInRoot.height
+        assertTrue("Expected daily card ($dailyHeight) > extra card ($extraHeight)", dailyHeight > extraHeight)
+    }
+    @Test fun practicePackagesCanToggleBetweenDailyAndExtraAndPersist() {
+        val prefs = compose.activity.getSharedPreferences("practice-settings", 0)
+        prefs.edit().clear().commit()
+        start()
+        val all = packageCards(SongTestLibrary.repository.snapshot)
+        val teaching = all.filter { it.isTeaching }
+        assertTrue(teaching.isNotEmpty())
+        val initialDaily = effectiveDailyPracticeIds(all, null)
+        val target = teaching.firstOrNull { it.id !in initialDaily } ?: teaching.first()
+        if (target.id in initialDaily) {
+            compose.onNodeWithTag("practice-library-list").performScrollToKey("daily-${target.id}")
+            compose.onNodeWithTag("daily-menu-${target.id}").performClick()
+            compose.onNodeWithText("移至加练").performClick()
+        }
+        compose.onNodeWithTag("practice-library-list").performScrollToKey("extra-${target.id}")
+        compose.onNodeWithTag("extra-menu-${target.id}").performClick()
+        compose.onNodeWithText("设为每日必练").performClick()
+        compose.onNodeWithTag("practice-library-list").performScrollToKey("daily-${target.id}")
+        compose.onNodeWithTag("daily-card-${target.id}").assertIsDisplayed()
+        compose.onNodeWithTag("extra-card-${target.id}").assertDoesNotExist()
+        compose.runOnIdle {
+            val persisted = PhraseSettingsStore(prefs).dailyPracticeIds()
+            assertNotNull(persisted)
+            assertTrue(target.id in persisted!!)
+        }
+        compose.onNodeWithTag("daily-menu-${target.id}").performClick()
+        compose.onNodeWithText("移至加练").performClick()
+        compose.onNodeWithTag("practice-library-list").performScrollToKey("extra-${target.id}")
+        compose.onNodeWithTag("extra-card-${target.id}").assertIsDisplayed()
+        compose.onNodeWithTag("daily-card-${target.id}").assertDoesNotExist()
+        compose.runOnIdle {
+            val persisted = PhraseSettingsStore(prefs).dailyPracticeIds()
+            assertNotNull(persisted)
+            assertFalse(target.id in persisted!!)
+        }
     }
 }
 

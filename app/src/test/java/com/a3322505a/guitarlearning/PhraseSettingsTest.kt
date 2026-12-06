@@ -49,4 +49,22 @@ class PhraseSettingsTest {
         assertTrue(store.selected().unprepared)
         assertTrue(store.selected().sequence.catalogueOnly)
     }
+    @Test fun dailyPracticeIdsDistinguishUnsetFromExplicitEmptyAndPersistAcrossStores() {
+        val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("daily-practice-test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        val store = PhraseSettingsStore(prefs)
+        assertNull(store.dailyPracticeIds())
+
+        store.setDailyPractice("pkg.extra", true, setOf("pkg.daily-a", "pkg.daily-b"))
+        assertEquals(setOf("pkg.daily-a", "pkg.daily-b", "pkg.extra"), PhraseSettingsStore(prefs).dailyPracticeIds())
+
+        store.setDailyPractice("pkg.daily-a", false, setOf("pkg.ignored"))
+        assertEquals(setOf("pkg.daily-b", "pkg.extra"), PhraseSettingsStore(prefs).dailyPracticeIds())
+
+        store.setDailyPractice("pkg.daily-b", false, setOf("pkg.daily-b"))
+        store.setDailyPractice("pkg.extra", false, setOf("pkg.extra"))
+        val afterClear = PhraseSettingsStore(prefs).dailyPracticeIds()
+        assertNotNull(afterClear)
+        assertEquals(emptySet<String>(), afterClear)
+    }
 }

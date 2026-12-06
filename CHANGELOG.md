@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-12-06 · 首页「练习 / 曲目」双页模式、每日必练分层与全新自适应图标（v1.4.18）
+
+### 调整原因
+1. 曲库原先将基本功练习与普通曲目混排在单一列表中，打开 App 后需要手动筛选，难以低摩擦进入日常热身与基本功训练；需要以无压力、非强制的方式突出「每日必练」与「加练」的视觉主次。
+2. 原启动图标（`ic_guitar.xml`）仅为简化网格矢量图，缺乏 Android Adaptive Icon 安全区与 Android 13+ 单色主题适配，辨识度与精致度不足。
+
+### 具体改动
+1. **首页双页「练习 / 曲目」解耦（`PackageLibrary.kt`、`PracticeApp.kt`）**：
+   - 顶栏下方通过 `SecondaryBar(listOf("练习", "曲目"))` 与 `HorizontalPager` 双向联动，默认落在第 0 页「练习」，左滑或点击 Tab 进入「曲目」，避免与 Android 左边缘系统返回冲突；从练琴舞台返回时记忆当前分页，导入新曲包自动定位到所属页并展开。
+   - 「练习」页以无压力非强制形式区分 **每日必练（大卡片、`surfaceSelected` + 左侧 `4.dp` `primary` 强调条 + 快捷「继续/开练」按钮）** 与 **加练（紧凑小卡片、`surfaceLow`）**，支持右侧菜单一键互转；「曲目」页保留搜索框、精简继续横幅、收藏独立热区、`全部 / 最近 / 收藏` 筛选及「加入/移出每日必练」菜单。
+2. **可选曲包分层字段与本地持久化（`SongCodec.kt`、`SongReader.kt`、`SongRepository.kt`、`PhraseSettings.kt`）**：
+   - 新增可选 `extensions["practice.tier"]`（`"daily"` / `"extra"`）解析与老版 `catalogue.json` 无损兼容回退。
+   - `PhraseSettingsStore` 新增每日必练本地覆盖集合，精确区分「未初始化」与「主动清空」，本地设置优先级始终高于曲包默认。
+3. **全新 Android Adaptive Icon（`AndroidManifest.xml`、`res/mipmap-anydpi-v26/`、`res/drawable/ic_launcher_*.xml`）**：
+   - 替换旧 `ic_guitar.xml`，升级为 `108dp` 标准自适应前景/背景/单色层（青绿渐变底 + 暖象牙吉他拨片 + 音孔琴弦 + 暖橙高亮音点），严守 `66dp` 安全圆并支持 Android 13+ 动态单色取色。
+4. **单测补全与版本递增**：
+   - 扩充 `PhraseSettingsTest`、`PackageLibraryTest` 与 `UnifiedStageRenderTest` 覆盖默认分页、大小卡高度对比、切换持久化、老缓存兼容与双页 `testTag` 互斥；`app/build.gradle.kts` 递增为 `versionCode = 128`、`versionName = "1.4.18"`。
+
+### 预期效果
+- 打开 App 默认直达「练习」页，每日必练与加练主次一目了然且零打卡焦虑；横滑或点 Tab 随时切换普通曲目。
+- 桌面启动图标全面升级为现代极简自适应吉他拨片风格，兼容各类桌面遮罩与 Android 13+ 主题图标。
+
+---
+
 ## 2026-12-06 · 10 首预装曲包升级与高确定性和弦/指法图批量补齐（v1.4.17）
 
 ### 调整原因
