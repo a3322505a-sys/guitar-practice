@@ -28,7 +28,7 @@ class BundledSongsTest {
             "study.fretboard-navigation", "study.chord-families-transitions", "study.legato-hammer-pull-slide",
             "study.rhythm-strumming-muting", "study.fingerstyle-foundations"
         )))
-        assertEquals(4, repo.resolve(PracticeKey("local.aimer-kataomoi-gp7", "kataomoi-full-performed").encoded).capoFret)
+        assertEquals(4, repo.resolve(PracticeKey("local.aimer-kataomoi-gp7", "kataomoi-full-performed").encoded).sequence.capoFret)
         assertFalse(library.aliases.keys.any { it.startsWith("SB-") || it.startsWith("K265-") })
         val selected = repo.resolve(PracticeKey("local.shayou", "SHA-INTRO").encoded)
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("bundle-settings", Context.MODE_PRIVATE)
