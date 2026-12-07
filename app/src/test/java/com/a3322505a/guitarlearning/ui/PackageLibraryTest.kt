@@ -64,16 +64,21 @@ class PackageLibraryTest {
         assertTrue(explicitCards.getValue("test.drill").isTeaching)
     }
 
-    @Test fun bundledPackagesClassifyExplicitlyIntoSixteenSongsAndFourTeachingPackages() {
+    @Test fun bundledPackagesClassifyExplicitlyIntoSixteenSongsAndNineTeachingPackages() {
         val snapshot = SongTestLibrary.repository().reload()
         assertTrue(snapshot.diagnostics.joinToString(), snapshot.diagnostics.isEmpty())
         val cards = packageCards(snapshot)
-        assertEquals(20, cards.size)
+        assertEquals(25, cards.size)
         val expectedTeaching = setOf(
             "local.mozart",
             "personal.jpop-chords-20261103",
             "local.am-pentatonic-three-forward-one-back",
             "local.am-pentatonic-daily-six-drills",
+            "study.fretboard-navigation",
+            "study.chord-families-transitions",
+            "study.legato-hammer-pull-slide",
+            "study.rhythm-strumming-muting",
+            "study.fingerstyle-foundations",
         )
         assertEquals(expectedTeaching, cards.filter { it.isTeaching }.map { it.id }.toSet())
         assertEquals(16, cards.count { !it.isTeaching })

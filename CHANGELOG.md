@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-12-07 · 《单相思》改 Capo 4 省力指型并预装 5 套基础专项练习包（v1.4.20）
+
+### 调整原因
+1. 《单相思（カタオモイ）》原谱全曲最低音恰好位于 4 品且 4 品横按密集，改为 Capo 4 相对品位（A 调开放指型）可在保持原调 Db 发声完全不变的前提下大幅降低横按负担。
+2. 新制作的 5 套基础专项练习包（`01`～`05`）此前仅存网盘，合入预装曲库后新旧机覆盖安装即可直接使用。
+
+### 具体改动
+1. **`kataomoi.gpractice` 升级为 Capo 4 省力版（rev 4 → 5）**：
+   - `track.capo` 设为 `4`，全曲可弹音符品格统一减 4（实际发声 MIDI 保持原调 Db 大调不变）；`m5` 死音按 `openStringMidi + capo` 同步校准。
+   - 移除 `m8/m12/m29/m31/m33` 原 4 弦 4 品（现 4 弦空弦）上的 5 处上行滑入标记，改为正常拨响空弦；其余把位滑入保留。
+   - 按仓库 Capo 相对指型规范同步更新 17 套和弦指法与 55 处和弦标注为 A 调相对把位指型（`Asus2`、`E`、`Dmaj7`、`F#m11`、`Bm7`、`E7sus4` 等），并释放空弦指法编号。
+2. **预装 5 套基础专项练习包（预装曲库 20 → 25 包）**：
+   - 新增预装 `01-fretboard-navigation.gpractice`、`02-chord-families-transitions.gpractice`、`03-legato-hammer-pull-slide.gpractice`、`04-rhythm-strumming-muting.gpractice`、`05-fingerstyle-foundations.gpractice`（均带 `library.category: "teaching"`，归入「练习」页）。
+3. **单测与版本**：
+   - 同步更新 `BundledSongsTest`（25 包总数、5 套基础包 ID 与《单相思》Capo 4 校验）与 `PackageLibraryTest`（16 首曲目 + 9 套教学包分类断言）；版本号递增至 `versionCode = 130`、`versionName = "1.4.20"`。
+
+### 预期效果
+- 《单相思》变调夹夹 4 品即可免大横按原调演奏，旧机升级无缝覆盖到 rev 5。
+- 安装新版 APK 后「练习」页直接内置全部 5 套基础专项练习包，无需再逐个从网盘导入。
+
+---
+
 ## 2026-12-06 · 曲库加载提速、极短拍号预备拍兜底、横屏光标修复与深木指板图标（v1.4.19）
 
 ### 调整原因
