@@ -29,6 +29,12 @@ class BundledSongsTest {
             "study.rhythm-strumming-muting", "study.fingerstyle-foundations"
         )))
         assertEquals(4, repo.resolve(PracticeKey("local.aimer-kataomoi-gp7", "kataomoi-full-performed").encoded).sequence.capoFret)
+        val canonPlan = repo.resolve(PracticeKey("user.canon-drop-d.fingerstyle-60", "full").encoded).sequence.performance
+        assertEquals(listOf(64, 59, 55, 50, 45, 40), canonPlan.score.tracks.first().openStringMidi)
+        val tsukiusagi = SongReader(SongTestLibrary.schema()).read(
+            SongTestLibrary.assets.resolve("mawaru-sora-usagi.gpractice").readBytes(),
+        )
+        assertTrue(tsukiusagi.practices.none { it.muteMainTrack })
         assertFalse(library.aliases.keys.any { it.startsWith("SB-") || it.startsWith("K265-") })
         val selected = repo.resolve(PracticeKey("local.shayou", "SHA-INTRO").encoded)
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("bundle-settings", Context.MODE_PRIVATE)

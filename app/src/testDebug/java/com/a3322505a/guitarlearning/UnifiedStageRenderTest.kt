@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import com.a3322505a.guitarlearning.alphatab.CountInMode
 import com.a3322505a.guitarlearning.assets.song.LibraryPractice
 import com.a3322505a.guitarlearning.audio.*
 import com.a3322505a.guitarlearning.music.Position
@@ -209,6 +210,28 @@ class UnifiedStageRenderTest {
             assertEquals(Phase.PLAYING, player.progress.phase)
             assertEquals(false, player.loopingSet)
         }
+    }
+    @Test fun topBarCountInToggleSwitchesModePersistsAndSyncsWithVolumeSheet() {
+        val prefs = compose.activity.getSharedPreferences("practice-settings", 0)
+        prefs.edit().clear().commit()
+        start(); selectShayou()
+        compose.onNodeWithTag("play-button").performClick()
+        val session = compose.runOnIdle { player.session }
+        compose.onNodeWithTag("count-in-toggle").assertIsDisplayed().assertTextEquals("预备4拍").performClick()
+        compose.onNodeWithTag("count-in-toggle").assertTextEquals("预备2拍")
+        compose.runOnIdle {
+            assertSame(session, player.session)
+            assertEquals(Phase.PLAYING, player.progress.phase)
+            assertEquals(CountInMode.TWO_BEATS, CountInMode.load(prefs))
+        }
+        compose.onNodeWithTag("volume-button").performClick()
+        compose.onNodeWithTag("count-in-mode-value").assertTextEquals("2 拍")
+        compose.onNodeWithTag("count-in-mode-2").assertIsSelected()
+        compose.onNodeWithTag("count-in-mode-4").performClick()
+        compose.onNodeWithText("完成").performClick()
+        compose.onNodeWithTag("count-in-toggle").assertTextEquals("预备4拍")
+        compose.runOnIdle { assertEquals(CountInMode.FOUR_BEATS, CountInMode.load(prefs)) }
+        assertFourControls()
     }
     @Test @Config(qualifiers = "w412dp-h892dp-mdpi")
     fun portrait412KeepsTheBoardAboveTheActualScoreSlot() {

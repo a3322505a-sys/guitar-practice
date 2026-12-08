@@ -18,8 +18,8 @@ android {
         manifestPlaceholders["appLabel"] = "吉他练习"
         minSdk = 26
         targetSdk = 35
-        versionCode = 130
-        versionName = "1.4.20"
+        versionCode = 131
+        versionName = "1.4.21"
     }
     signingConfigs {
         if (hasReleaseSigning) create("official") {

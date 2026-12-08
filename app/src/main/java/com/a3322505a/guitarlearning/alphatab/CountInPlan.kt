@@ -6,9 +6,16 @@ import com.a3322505a.guitarlearning.music.score.Q
 import com.a3322505a.guitarlearning.practice.compile.PerformancePlan
 
 /** 预备拍模式：默认 4 拍（按拍号常规整小节），或精简 2 拍（固定 2 拍基础倒数 + 弱起补拍）。 */
-enum class CountInMode(val prefValue: String, val label: String) {
-    FOUR_BEATS("4", "4 拍"),
-    TWO_BEATS("2", "2 拍");
+enum class CountInMode(
+    val prefValue: String,
+    val label: String,
+    val shortLabel: String,
+    val optionLabel: String,
+) {
+    FOUR_BEATS("4", "4 拍", "预备4拍", "4 拍 · 整小节"),
+    TWO_BEATS("2", "2 拍", "预备2拍", "2 拍 · 半小节");
+
+    fun toggled(): CountInMode = if (this == FOUR_BEATS) TWO_BEATS else FOUR_BEATS
 
     fun save(prefs: SharedPreferences) {
         prefs.edit().putString(PREF_KEY, prefValue).apply()

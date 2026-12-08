@@ -215,7 +215,7 @@ internal fun VolumeSheet(
                 ).forEach { (mode, tag) ->
                     val isSelected = countInMode == mode
                     AppButton(
-                        text = mode.label,
+                        text = mode.optionLabel,
                         onClick = { onCountInMode(mode) },
                         modifier = Modifier
                             .weight(1f)
@@ -227,7 +227,7 @@ internal fun VolumeSheet(
                 }
             }
             Text(
-                "默认按拍号预备（4/4 为 4 拍）；选 2 拍时固定倒数 2 拍，弱起小节自动补齐前置拍位。",
+                "4 拍为整小节预备（哒哒哒哒），2 拍为半小节快捷预备（哒哒）；点击顶栏「预备」按钮也可随时一键切换。弱起小节自动补齐前置拍位。",
                 style = MaterialTheme.typography.bodySmall,
                 color = PracticeSkin.colors.textSecondary,
             )

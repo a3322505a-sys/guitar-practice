@@ -88,6 +88,11 @@ internal fun PracticeWorkbench(
     var preparationError by remember { mutableStateOf("") }
     var mix by remember { mutableStateOf(PlaybackMix.load(preferences)) }
     var countInMode by remember { mutableStateOf(CountInMode.load(preferences)) }
+    fun updateCountInMode(updated: CountInMode) {
+        countInMode = updated
+        nativePlayer?.countInMode = updated
+        updated.save(preferences)
+    }
     val revision = snapshot.packages.firstOrNull { pkg ->
         snapshot.packagePractices[pkg.identity.packageId].orEmpty().any { it.key.encoded == phraseId }
     }?.identity
@@ -222,6 +227,8 @@ internal fun PracticeWorkbench(
                         expanded = practiceMenuOpen, onExpanded = { practiceMenuOpen = it },
                         onPractice = ::selectPractice, onBack = ::openLibrary,
                         onVolume = { volumeOpen = true },
+                        countInMode = countInMode,
+                        onToggleCountIn = { updateCountInMode(countInMode.toggled()) },
                     )
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp)) {
                         val expanded = boardOverride ?: (maxHeight >= 350.dp)
@@ -334,11 +341,7 @@ internal fun PracticeWorkbench(
                     },
                     onClose = { volumeOpen = false },
                     countInMode = countInMode,
-                    onCountInMode = { updated ->
-                        countInMode = updated
-                        nativePlayer?.countInMode = updated
-                        updated.save(preferences)
-                    },
+                    onCountInMode = ::updateCountInMode,
                 )
             }
         }

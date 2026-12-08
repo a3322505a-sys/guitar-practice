@@ -151,6 +151,11 @@ class StageTransportTest {
         compose.onNodeWithTag("count-in-mode-4").assertIsSelected()
         compose.onNodeWithTag("count-in-mode-2").assertIsNotSelected().performClick()
         assertEquals(com.a3322505a.guitarlearning.alphatab.CountInMode.TWO_BEATS, mode.value)
+        assertEquals(com.a3322505a.guitarlearning.alphatab.CountInMode.FOUR_BEATS, mode.value.toggled())
+        assertEquals(
+            com.a3322505a.guitarlearning.alphatab.CountInMode.TWO_BEATS,
+            com.a3322505a.guitarlearning.alphatab.CountInMode.FOUR_BEATS.toggled(),
+        )
         compose.onNodeWithTag("count-in-mode-value").assertTextEquals("2 拍")
         compose.onNodeWithTag("count-in-mode-2").assertIsSelected()
 

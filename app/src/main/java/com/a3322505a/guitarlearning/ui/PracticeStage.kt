@@ -10,8 +10,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.a3322505a.guitarlearning.alphatab.CountInMode
 import com.a3322505a.guitarlearning.assets.song.LibraryPractice
 import com.a3322505a.guitarlearning.audio.Phase
 import com.a3322505a.guitarlearning.music.Position
@@ -23,6 +26,8 @@ internal fun PackageStageTopBar(
     practices: List<LibraryPractice>, selectedId: String, expanded: Boolean,
     onExpanded: (Boolean) -> Unit, onPractice: (LibraryPractice) -> Unit, onBack: () -> Unit,
     onVolume: () -> Unit = {},
+    countInMode: CountInMode = CountInMode.DEFAULT,
+    onToggleCountIn: () -> Unit = {},
 ) {
     val selectedIndex = practices.indexOfFirst { it.key.encoded == selectedId }
     val shortWindow = LocalConfiguration.current.screenHeightDp < 480
@@ -34,9 +39,18 @@ internal fun PackageStageTopBar(
             backModifier = Modifier.testTag("back-to-library"),
             backDescription = "返回曲包库",
             actions = {
+                AppButton(
+                    text = countInMode.shortLabel,
+                    onClick = onToggleCountIn,
+                    modifier = Modifier
+                        .testTag("count-in-toggle")
+                        .semantics { contentDescription = "预备拍：${countInMode.label}，点击切换" },
+                    size = AppButtonSize.Sm,
+                    style = AppButtonStyle.Secondary,
+                )
                 AppIconButton(
                     symbol = AppSymbol.Volume,
-                    description = "音量调节",
+                    description = "音量与预备拍",
                     onClick = onVolume,
                     modifier = Modifier.testTag("volume-button"),
                 )
