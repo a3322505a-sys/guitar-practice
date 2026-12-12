@@ -653,7 +653,7 @@ class NativeCountInTest {
             val playsBeforeWrap = fake.playCalls
 
             // Native loop wrap fires playerFinished without stopping or restarting play().
-            fake.emitPlayerState(PlayerState.Playing)
+            fake.emitPlayerState(PlayerState.Playing, stopped = false)
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             fake.emitPlayerFinished()
             Shadows.shadowOf(Looper.getMainLooper()).idle()
