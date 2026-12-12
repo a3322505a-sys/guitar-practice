@@ -1,48 +1,63 @@
-# Guitar Practice · Agent 快速接手指南
+# Guitar Practice · AGENTS
 
-个人自用离线 Android 吉他练习 App（Kotlin / Jetpack Compose / AlphaTab 1.8.4）。坚持**简单、直接、好用、低维护成本**原则。
+个人自用离线 Android 吉他练习 App，曲包驱动内容、自由选段与 20–240 BPM 调速练习。
 
-## 1. 仓库与源码速查
+## 1. 项目定位与技术栈
 
-- **本地路径**：`C:\Users\b3322\Documents\Codex\projects\guitar-practice`
-- **GitHub**：`https://github.com/a3322505a-sys/guitar-practice`（默认发布分支 `main`）
-- **核心目录地图**：
-  - `app/src/main/java/com/a3322505a/guitarlearning/`
-    - `ui/`：`PracticeApp.kt`（练琴主舞台）、`PackageLibrary.kt`（曲库）、`SongLibrary.kt`（导入/管理）、`AppUiKit.kt`（共享组件）、`Style.kt` & `Theme*.kt`（主题）
-    - `alphatab/`：`NativeScore.kt`（固定宿主）、`AlphaPlayback.kt`（播放/预备拍/循环/音量）、`AlphaScoreAdapter.kt`（谱面适配）
-    - `assets/song/`：`SongReader.kt`（三文件解析）、`SongRepository.kt`（曲库事务）、`StrictJson.kt`（Schema 校验）
-    - `music/` & `practice/`：乐理、谱面校验、段落编译、`PhraseSettings.kt`
-  - `app/src/main/assets/song-packages/`：内置预装曲包（统一三文件 v2 `.gpractice`）
-  - `app/src/main/assets/song-contract/`：App 运行时三份核心 Schema（`manifest-v2` / `score` / `practices`）
-  - `scripts/`：`song-package.py`（制包）、`convert-song-packages-v2.py`（旧包转 v2）、`build-local.ps1`（本地构建）、`sign-local.ps1`（本地签名）
-  - `docs/`：[构建与签名](docs/build-variants.md)、[曲包 v2 指南](docs/song-package-v2.md)、[来源与许可](docs/来源与许可.md)
+- **定位**：离线单机吉他练习台（可折叠指板 + 六线谱 + 底部 BPM/播放/循环/节拍四主控），默认发布分支 `main`（`https://github.com/a3322505a-sys/guitar-practice`）。
+- **技术栈**：Kotlin `2.2.20` · Jetpack Compose（BOM `2024.12.01`, Material 3）· AGP `8.10.1` · JDK 17（`compileSdk 36` / `targetSdk 35` / `minSdk 26`）。
+- **引擎与音源**：`net.alphatab:alphaTab:1.8.4` + 内置只读音源 `app/src/main/assets/sonivox.sf2`。
+- **工具链与测试**：Python 3（`scripts/song_package/requirements.txt`）；单测基于 JUnit 4 + Robolectric `4.14.1` + Compose UI Test。
 
-## 2. 本机工具链与常用命令
+## 2. 高频命令（云端 CI 优先，本机仅轻量/应急）
 
-- **JDK 17 / Android SDK**：位于 `C:\Users\b3322\Documents\Codex\projects\001\work\toolchain\`（`local.properties` 已配置 SDK；`scripts/build-local.ps1` 自动探测 JDK 17，避免命中系统默认 Java 9）。
-- **Git**：`C:\Users\b3322\AppData\Local\Programs\MinGit\cmd\git.exe`（HTTPS + Windows 凭据管理器，走代理 `127.0.0.1:17891`）。
-- **默认开发与验证工作流（云端 CI 优先，本地不跑重型 Gradle）**：
-  - **本地只做**：改代码 → 跑秒级轻量校验（Python 曲包校验）→ `git push origin main` → 用 `./scripts/ci-watch.ps1 -Wait` 盯住 GitHub Actions Linux 云端完成全量单测、Lint、正式签名打包并自动发布 GitHub Releases 裸 `.apk`；CI 失败时脚本自动拉回精准报错日志，据此继续修复。
-  - **本地 Gradle 仅作离线应急**：如无网必须本地跑，仅限单个定向单测，`scripts/build-local.ps1` 已内置低内存保护（`--no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -PguitarTestMaxHeap=1536m`）。
-  ```powershell
-  # 1. 曲包协议与预装包全量校验（本地秒级轻量，改曲包/脚本后必跑）
-  $env:PYTHONPATH = "scripts"; python -m unittest test_song_packages -v
+```powershell
+# 安装曲包工具链 Python 依赖
+python -m pip install -r scripts/song_package/requirements.txt
 
-  # 2. 推送后由 GitHub Actions 云端执行全量单测 + Lint + 正式签名并发布 Release APK
-  git push origin main
-  ./scripts/ci-watch.ps1 -Wait
+# 曲包协议与 25 个预装包全量校验（本机秒级，改曲包或脚本后必跑）
+$env:PYTHONPATH = "scripts"; python -m unittest test_song_packages -v
 
-  # 3. 制作新三文件 v2 曲包
-  python scripts/song-package.py build --input <目录> --output <name>.gpractice
-  ```
+# 制作三文件 v2 曲包（输出即 .gpractice，勿追加 .zip）
+python scripts/song-package.py build --input <dir> --output <name>.gpractice
 
-## 3. 核心基线（改前必看）
+# 日常验证与正式发包（推送后交 GitHub Actions 全量单测 + Lint + 签名发布 Release APK）
+git push origin main
+./scripts/ci-watch.ps1 -Wait
 
-- **播放内核与舞台**：全应用共享单个 AlphaTab 1.8.4 原生宿主（`NativeScore` 固定挂载），音频与时间轴由其原生合成器与只读内置音源 `app/src/main/assets/sonivox.sf2` 驱动；保持上方可折叠指板、主体六线谱、底部四主控【BPM、播放/暂停、循环、节拍】及 20～240 BPM 速度体系。改动 UI 前先读 [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)。
-- **曲包协议**：正式曲包为 `.gpractice`（ZIP_DEFLATED，根目录平放 UTF-8 的 `manifest.json`、`score.json`、`practices.json`）；读取层向后兼容导入外部旧五文件包。保留 `SongReader`、`SongRepository`、Schema 与 `ScoreValidation`。
-- **包名、版本与发包**：正式包固定 `com.a3322505a.guitarlearning`（显示名“吉他练习”）与既有证书 `001-release.p12`；debug 独立 `.debug`。版本仅在 `app/build.gradle.kts` 维护（`versionName = X.Y.Z`，`versionCode` 严格递增）。推送 `main` 后由 `.github/workflows/android.yml` 自动完成全量校验、正式签名并发布/刷新对应 `vX.Y.Z` 的 GitHub Release 裸 `.apk`（手机固定访问 `https://github.com/a3322505a-sys/guitar-practice/releases/latest` 直接覆盖安装）。
+# 离线应急：本机低内存单测 / Lint / Release（build-local.ps1 自动探 JDK 17 并注入 --no-daemon）
+./scripts/build-local.ps1 :app:testDebugUnitTest --tests "com.a3322505a.guitarlearning.<TestClass>"
+./scripts/build-local.ps1 :app:lintDebug
+./scripts/build-local.ps1 :app:assembleRelease
 
-## 4. 交付与留痕
+# 离线应急：本地正式签名（需持有 001-release.p12）
+./scripts/sign-local.ps1 -Keystore <path/001-release.p12> -PasswordFile <path>
+```
 
-- 规范、脚本、构建配置或版本变更统一以新增条目追加到 [CHANGELOG.md](CHANGELOG.md)（只追加不覆盖）。
-- 临时构建产物、日志、截图、调试 APK 与私钥不提交进 Git；未实际运行的测试或真机试弹如实标注。
+## 3. 核心目录地图
+
+- `app/src/main/java/com/a3322505a/guitarlearning/`
+  - `MainActivity.kt`：单 Activity 入口与主题/权限挂载。
+  - `ui/`：主舞台与双页曲库 UI（`PracticeApp.kt`、`PracticeStage.kt`、`PracticeTransport.kt`、`PackageLibrary.kt`、`SongLibrary.kt`、`Diagrams.kt`、`AppUiKit.kt`、`Style.kt`）。
+  - `alphatab/`：AlphaTab 固定宿主、播放/预备拍/时间轴与谱面适配（`NativeScore.kt`、`AlphaPlayback.kt`、`AlphaScoreAdapter.kt`、`CountInPlan.kt`、`PracticeCursorHandler.kt`）。
+  - `assets/song/`：三文件曲包读取、缓存事务与严格 Schema 校验（`SongReader.kt`、`SongRepository.kt`、`SongCodec.kt`、`StrictJson.kt`）。
+  - `music/` & `practice/`：乐理、谱面校验、段落编译与练习偏好持久化（`music/score/ScoreValidation.kt`、`practice/Phrase.kt`、`practice/PhraseSettings.kt`）。
+  - `audio/`：混音与播放状态抽象（`PlaybackMix.kt`、`PracticePlayback.kt`）。
+- `app/src/main/assets/song-packages/`：25 个内置预装 v2 `.gpractice` 曲包（ASCII `kebab-case`）。
+- `app/src/main/assets/song-contract/`：App 运行时三份核心 Schema（`manifest-v2.schema.json`、`score.schema.json`、`practices.schema.json`）。
+- `scripts/`：制包 `song-package.py`、旧包迁移 `convert-song-packages-v2.py`、CI 盯梢 `ci-watch.ps1`、低内存构建 `build-local.ps1`、签名 `sign-local.ps1`。
+- **按需文档**：`docs/DECISIONS.md`（决策与踩坑检索库）· `DESIGN_SYSTEM.md`（UI 语义色/组件/四底线）· `docs/song-package-v2.md`（v2 曲包与扩展协议）· `docs/build-variants.md`（变体/签名/CI 发包）· `CHANGELOG.md`（版本与规范留痕，只增不改）。
+
+## 4. 全局禁忌与硬规范
+
+- **包名、证书与版本**：`release` 固定 `com.a3322505a.guitarlearning` 与证书 `001-release.p12`（`debug` 独立 `.debug`）；版本号只在 `app/build.gradle.kts` 维护且 `versionCode` 严格递增；私钥/密码严禁入库或打进日志。
+- **AlphaTab 单宿主**：全应用共享单个固定挂载的 `NativeScore`（AlphaTab 1.8.4）与 `sonivox.sf2`，严禁放进条件分支反复重建，保留 20–240 BPM 与底部四主控布局。
+- **曲包协议兼容**：正式包根目录平放三文件（`ZIP_DEFLATED`），预装文件名仅用 ASCII `kebab-case`；新扩展一律挂入既有 `extensions` 字典，严禁破坏旧版 Schema 顶层字段；改内置曲包必须递增 `revision`；保留旧五文件导入兼容。
+- **UI 底线**：改 UI 前必读 `DESIGN_SYSTEM.md`（语义色、Material Symbols 矢量图标、顶栏与段落栏物理隔离、复用 `AppUiKit.kt`）。
+- **16 GB 本机护栏**：严禁本机三合一捆跑 `:app:testDebugUnitTest :app:lintDebug :app:assembleRelease`；全检优先推 `main` 交 GitHub Actions；临时产物/日志/截图/APK 禁入 Git。
+
+## 5. AI 协作与文档维护协议
+
+- **改前必检**：动手改核心逻辑、曲包协议、AlphaTab 适配或重构前，必须先用关键词 `grep` 检索 `docs/DECISIONS.md`，避免重踩老坑或误删防坑补丁。
+- **改后沉淀**：完成重大架构调整、反直觉设计或复杂 Bug 修复后，必须向 `docs/DECISIONS.md` 追加一条固定格式记录（严格 ≤ 150 字，按 `DEC` / `FIX` / `RULE` 递增编号）。
+- **防脱节同步**：改代码导致文档路径、命令或约束失效时，必须在同一变更中同步更新或删除过时描述，严禁文档与代码脱节；版本/规范/脚本/构建变更同步只增不改追加到 `CHANGELOG.md`。

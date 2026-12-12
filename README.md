@@ -15,6 +15,7 @@
 ## 文档索引
 
 - [开发维护规范](AGENTS.md)
+- [架构决策与踩坑录](docs/DECISIONS.md)
 - [UI 设计系统](DESIGN_SYSTEM.md)
 - [变更与调整日志](CHANGELOG.md)
 - [本地构建、签名与 CI 发包](docs/build-variants.md)

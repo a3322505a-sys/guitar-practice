@@ -4,6 +4,7 @@
 
 - [项目总览](../README.md) — 入口结构与常用验证命令
 - [开发维护规范](../AGENTS.md) — 架构基线、曲包协议与发布流
+- [架构决策与踩坑录](DECISIONS.md) — 关键架构决策、Bug 根因防复发与业务硬约束
 - [UI 设计系统](../DESIGN_SYSTEM.md) — 主题令牌、共享组件与四条 UI 底线
 - [变更与调整日志](../CHANGELOG.md) — 版本与工程规范调整留痕
 - [构建、变体与签名](build-variants.md) — 本地构建、正式证书与 GitHub Actions 自动发包
