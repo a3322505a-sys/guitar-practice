@@ -29,6 +29,12 @@
 - **结论**: 首页分「练习/曲目」默认落「练习」；`PhraseSettingsStore` 区分未初始化与清空，本地覆写优先于 `practice.tier`。
 - **关联文件**: `app/src/main/java/com/a3322505a/guitarlearning/ui/PackageLibrary.kt`, `app/src/main/java/com/a3322505a/guitarlearning/practice/PhraseSettings.kt`
 
+### [DEC-005] 预备拍三态与 0 拍原生无缝循环
+- **Tags**: `count-in`, `loop`, `AlphaPlayback`, `CountInPlan`
+- **原因**: 每轮停机重打预备拍会打断短循环律动；0 拍模式改拍号又会破坏节拍器重音。
+- **结论**: `CountInMode` 设 `4拍/2拍/0拍无缝`；`NONE` 保留原拍号并启用 AlphaTab 原生 `isLooping=true` 与光标跨界跟播，4/2 拍走停机倒数。
+- **关联文件**: `app/src/main/java/com/a3322505a/guitarlearning/alphatab/CountInPlan.kt`, `app/src/main/java/com/a3322505a/guitarlearning/alphatab/AlphaPlayback.kt`, `app/src/main/java/com/a3322505a/guitarlearning/alphatab/AlphaScoreAdapter.kt`
+
 ## Bug 根因与防复发 (FIX)
 
 ### [FIX-001] 横屏光标布局直同步

@@ -5,17 +5,24 @@ import com.a3322505a.guitarlearning.music.score.Meter
 import com.a3322505a.guitarlearning.music.score.Q
 import com.a3322505a.guitarlearning.practice.compile.PerformancePlan
 
-/** 预备拍模式：默认 4 拍（按拍号常规整小节），或精简 2 拍（固定 2 拍基础倒数 + 弱起补拍）。 */
+/** 预备拍模式：4 拍（整小节）、2 拍（半小节）、0 拍无缝（无预备拍且循环首尾无缝连播）。 */
 enum class CountInMode(
     val prefValue: String,
     val label: String,
     val shortLabel: String,
     val optionLabel: String,
 ) {
-    FOUR_BEATS("4", "4 拍", "预备4拍", "4 拍 · 整小节"),
-    TWO_BEATS("2", "2 拍", "预备2拍", "2 拍 · 半小节");
+    FOUR_BEATS("4", "4 拍", "预备4拍", "4 拍"),
+    TWO_BEATS("2", "2 拍", "预备2拍", "2 拍"),
+    NONE("0", "0 拍 · 无缝", "0拍无缝", "0 拍无缝");
 
-    fun toggled(): CountInMode = if (this == FOUR_BEATS) TWO_BEATS else FOUR_BEATS
+    val hasCountIn: Boolean get() = this != NONE
+
+    fun toggled(): CountInMode = when (this) {
+        FOUR_BEATS -> TWO_BEATS
+        TWO_BEATS -> NONE
+        NONE -> FOUR_BEATS
+    }
 
     fun save(prefs: SharedPreferences) {
         prefs.edit().putString(PREF_KEY, prefValue).apply()
@@ -27,6 +34,7 @@ enum class CountInMode(
 
         fun fromPref(value: String?): CountInMode = when (value) {
             TWO_BEATS.prefValue -> TWO_BEATS
+            NONE.prefValue -> NONE
             else -> FOUR_BEATS
         }
 
@@ -107,12 +115,14 @@ data class CountInPlan(
             mode: CountInMode = CountInMode.DEFAULT,
         ): Int {
             val eff = effectiveMeter(meter)
+            if (mode == CountInMode.NONE) return eff.numerator.coerceAtLeast(1)
             val baseClicks = when (mode) {
                 CountInMode.TWO_BEATS -> 2
                 CountInMode.FOUR_BEATS -> {
                     val baseBars = if (eff.numerator <= 2) 2 else 1
                     eff.numerator.coerceAtLeast(1) * baseBars
                 }
+                CountInMode.NONE -> eff.numerator.coerceAtLeast(1)
             }
             val leadInBeats = if (eff == meter) exactLeadInBeats(meter, leadInQuarters) else 0
             return baseClicks + leadInBeats
@@ -124,6 +134,15 @@ data class CountInPlan(
             mode: CountInMode = CountInMode.DEFAULT,
         ): CountInPlan {
             val eff = effectiveMeter(meter)
+            if (mode == CountInMode.NONE) {
+                return CountInPlan(
+                    meter = eff,
+                    leadInBeats = 0,
+                    entrySlotInBar = 1,
+                    beats = emptyList(),
+                    mode = mode,
+                )
+            }
             val n = eff.numerator.coerceAtLeast(1)
             val leadIn = if (eff == meter) exactLeadInBeats(meter, leadInQuarters) else 0
             val accents = groupStartIndices(eff)
@@ -132,6 +151,7 @@ data class CountInPlan(
             val baseBars = when (mode) {
                 CountInMode.TWO_BEATS -> 1
                 CountInMode.FOUR_BEATS -> if (n <= 2) 2 else 1
+                CountInMode.NONE -> 0
             }
             val totalBars = baseBars + if (leadIn > 0) 1 else 0
             if (mode == CountInMode.TWO_BEATS) {

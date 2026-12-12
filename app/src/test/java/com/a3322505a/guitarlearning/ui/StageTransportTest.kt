@@ -151,13 +151,22 @@ class StageTransportTest {
         compose.onNodeWithTag("count-in-mode-4").assertIsSelected()
         compose.onNodeWithTag("count-in-mode-2").assertIsNotSelected().performClick()
         assertEquals(com.a3322505a.guitarlearning.alphatab.CountInMode.TWO_BEATS, mode.value)
-        assertEquals(com.a3322505a.guitarlearning.alphatab.CountInMode.FOUR_BEATS, mode.value.toggled())
+        assertEquals(com.a3322505a.guitarlearning.alphatab.CountInMode.NONE, mode.value.toggled())
         assertEquals(
             com.a3322505a.guitarlearning.alphatab.CountInMode.TWO_BEATS,
             com.a3322505a.guitarlearning.alphatab.CountInMode.FOUR_BEATS.toggled(),
         )
+        assertEquals(
+            com.a3322505a.guitarlearning.alphatab.CountInMode.FOUR_BEATS,
+            com.a3322505a.guitarlearning.alphatab.CountInMode.NONE.toggled(),
+        )
         compose.onNodeWithTag("count-in-mode-value").assertTextEquals("2 拍")
         compose.onNodeWithTag("count-in-mode-2").assertIsSelected()
+
+        compose.onNodeWithTag("count-in-mode-0").assertIsNotSelected().performClick()
+        assertEquals(com.a3322505a.guitarlearning.alphatab.CountInMode.NONE, mode.value)
+        compose.onNodeWithTag("count-in-mode-value").assertTextEquals("0 拍 · 无缝")
+        compose.onNodeWithTag("count-in-mode-0").assertIsSelected()
 
         compose.onNodeWithTag("volume-reset").performClick()
         assertEquals(com.a3322505a.guitarlearning.audio.PlaybackMix(1.0, 1.0), mix.value)

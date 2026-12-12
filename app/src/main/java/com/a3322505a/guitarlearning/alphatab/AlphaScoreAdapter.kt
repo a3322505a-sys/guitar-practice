@@ -264,7 +264,7 @@ object AlphaScoreAdapter {
                 }
             }
         }
-        if (v0 != null && CountInPlan.effectiveMeter(v0.measure.meter) == v0.measure.meter &&
+        if (countInMode.hasCountIn && v0 != null && CountInPlan.effectiveMeter(v0.measure.meter) == v0.measure.meter &&
             CountInPlan.exactLeadInBeats(v0.measure.meter, leadIn0) > 0 && plan.visits.size >= 2) {
             val v1 = plan.visits[1]
             val bar1Tick = v1.start.value() * 960.0

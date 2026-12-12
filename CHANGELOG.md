@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-12-12 · 预备拍三态切换（含 0 拍无缝循环）与两套练习曲包扩充（v1.4.22）
+
+### 调整原因
+1. 现有循环模式在每遍结束后都会停机并重打 2/4 拍预备拍，练习 4 小节短循环分解和弦或切分扫弦时会出现明显停顿感，缺少零停顿无缝连弹选项。
+2. 新制作的日摇清音和弦循环（《雨上がり》前奏与《おはようオーパーツ》主歌/副歌）按分解与扫弦分别归入既有练习包后，同步合入 App 预装曲库便于覆盖升级即用。
+
+### 具体改动
+1. **顶栏与弹窗预备拍升级为三态（`CountInPlan.kt`、`AlphaScoreAdapter.kt`、`AlphaPlayback.kt`、`PracticeTransport.kt`）**：
+   - `CountInMode` 新增第三档 `NONE`（`0拍无缝`，`prefValue = "0"`），顶栏按钮支持 `预备4拍 → 预备2拍 → 0拍无缝` 一键循环切换，`VolumeSheet` 同步提供三档并排选择与说明。
+   - 处于 `0拍无缝` 时跳过首次倒数、`AlphaScoreAdapter.adaptMidi()` 保持曲目原拍号以维持正式节拍器强弱拍准确，`AlphaPlayback` 启用 AlphaTab 原生 `isLooping = true` 并恢复 `CursorDisplayClock` 跨边界平滑跟播，实现循环首尾零停顿连播；支持播放中动态开/关循环与模式热切。
+2. **同步 2 套内置练习曲包升级（总数保持 25 包）**：
+   - `jpop-chords.gpractice`（rev 3 → 4，36 小节 / 7 段）：保留原有 5 段抒情分解，新增 `06 · 雨上がり` 前奏 1–4 弦分解（172 BPM）与 `07 · おはようオーパーツ` 主歌 16 音留白分解（123 BPM），补齐 7 套新指法图与 8 处和弦标注。
+   - `04-rhythm-strumming-muting.gpractice`（rev 1 → 2，28 小节 / 7 段）：新增 `07 · 实战切分轻扫｜《おはようオーパーツ》副歌`（123 BPM，新增 `G` 和弦指法并复用既有指法）。
+3. **单测、决策沉淀与版本**：
+   - 扩充 `NativeCountInTest`、`StageTransportTest`、`UnifiedStageRenderTest` 与 `BundledSongsTest` 覆盖 `NONE` 无缝循环状态机、三态 UI 持久化及两包修订断言；在 `docs/DECISIONS.md` 追加 `[DEC-005]`；版本递增至 `versionCode = 132`、`versionName = "1.4.22"`。
+
+### 预期效果
+- 点击舞台顶栏预备拍按钮切至「0拍无缝」并开启循环后，短分解和弦与扫弦练习可首尾零停顿连续弹奏；切回 2 拍或 4 拍即可恢复每轮倒数。
+- 覆盖安装 v1.4.22 APK 后，「练习」页自动升级两套曲包至最新 7 段内容。
+
+---
+
 ## 2026-12-08 · 重构 AI 友好型轻量文档体系（AGENTS.md + docs/DECISIONS.md）
 
 ### 调整原因

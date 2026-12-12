@@ -224,9 +224,16 @@ class UnifiedStageRenderTest {
             assertEquals(Phase.PLAYING, player.progress.phase)
             assertEquals(CountInMode.TWO_BEATS, CountInMode.load(prefs))
         }
+        compose.onNodeWithTag("count-in-toggle").performClick()
+        compose.onNodeWithTag("count-in-toggle").assertTextEquals("0拍无缝")
+        compose.runOnIdle {
+            assertSame(session, player.session)
+            assertEquals(Phase.PLAYING, player.progress.phase)
+            assertEquals(CountInMode.NONE, CountInMode.load(prefs))
+        }
         compose.onNodeWithTag("volume-button").performClick()
-        compose.onNodeWithTag("count-in-mode-value").assertTextEquals("2 拍")
-        compose.onNodeWithTag("count-in-mode-2").assertIsSelected()
+        compose.onNodeWithTag("count-in-mode-value").assertTextEquals("0 拍 · 无缝")
+        compose.onNodeWithTag("count-in-mode-0").assertIsSelected()
         compose.onNodeWithTag("count-in-mode-4").performClick()
         compose.onNodeWithText("完成").performClick()
         compose.onNodeWithTag("count-in-toggle").assertTextEquals("预备4拍")

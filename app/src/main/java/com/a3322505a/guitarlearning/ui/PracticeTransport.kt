@@ -210,6 +210,7 @@ internal fun VolumeSheet(
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
+                    CountInMode.NONE to "count-in-mode-0",
                     CountInMode.TWO_BEATS to "count-in-mode-2",
                     CountInMode.FOUR_BEATS to "count-in-mode-4",
                 ).forEach { (mode, tag) ->
@@ -227,7 +228,7 @@ internal fun VolumeSheet(
                 }
             }
             Text(
-                "4 拍为整小节预备（哒哒哒哒），2 拍为半小节快捷预备（哒哒）；点击顶栏「预备」按钮也可随时一键切换。弱起小节自动补齐前置拍位。",
+                "4 拍为整小节预备（哒哒哒哒），2 拍为半小节预备（哒哒），两者每轮循环前都会重打倒数；0 拍无缝则直接开弹且循环首尾零停顿连播。点击顶栏按钮可随时三态轮切。",
                 style = MaterialTheme.typography.bodySmall,
                 color = PracticeSkin.colors.textSecondary,
             )

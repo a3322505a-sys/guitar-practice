@@ -35,6 +35,18 @@ class BundledSongsTest {
             SongTestLibrary.assets.resolve("mawaru-sora-usagi.gpractice").readBytes(),
         )
         assertTrue(tsukiusagi.practices.none { it.muteMainTrack })
+        val jpop = SongReader(SongTestLibrary.schema()).read(
+            SongTestLibrary.assets.resolve("jpop-chords.gpractice").readBytes(),
+        )
+        assertEquals(4, jpop.identity.revision)
+        assertEquals(7, jpop.practices.size)
+        assertTrue(jpop.practices.map { it.id }.containsAll(setOf("ameagari_intro", "ooparts_verse")))
+        val rhythm04 = SongReader(SongTestLibrary.schema()).read(
+            SongTestLibrary.assets.resolve("04-rhythm-strumming-muting.gpractice").readBytes(),
+        )
+        assertEquals(2, rhythm04.identity.revision)
+        assertEquals(7, rhythm04.practices.size)
+        assertTrue(rhythm04.practices.any { it.id == "p07_ooparts_chorus" })
         assertFalse(library.aliases.keys.any { it.startsWith("SB-") || it.startsWith("K265-") })
         val selected = repo.resolve(PracticeKey("local.shayou", "SHA-INTRO").encoded)
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("bundle-settings", Context.MODE_PRIVATE)

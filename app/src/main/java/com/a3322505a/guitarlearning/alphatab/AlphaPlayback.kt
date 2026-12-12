@@ -203,7 +203,7 @@ class AlphaPlayback(context: Context) : PracticePlayback {
     private fun renderDisplayCursor() {
         if (progress.phase != Phase.PLAYING || countIn) return
         val h = host ?: return
-        val tick = displayClock?.tickAt(SystemClock.uptimeMillis(), cursorOffsetMs, false) ?: return
+        val tick = displayClock?.tickAt(SystemClock.uptimeMillis(), cursorOffsetMs, h.isLooping) ?: return
         val track = selectedTrack ?: return
         val lookup = h.tickCache?.findBeat(alphaTab.core.ecmaScript.Set(alphaTab.collections.DoubleList(track.index)), tick) ?: return
         val boundsLookup = h.boundsLookup ?: return
@@ -237,6 +237,18 @@ class AlphaPlayback(context: Context) : PracticePlayback {
     private var entryFlashEndTick = 0.0
     private var entryFlashEndUptimeMs = 0L
     var countInMode: CountInMode = CountInMode.DEFAULT
+        set(value) {
+            if (field == value) return
+            field = value
+            val h = host ?: return
+            if (progress.phase == Phase.PLAYING && !countIn) {
+                if (value.hasCountIn) {
+                    if (h.isLooping) h.isLooping = false
+                } else if ((rounds == 0 || round < rounds - 1) && loadedMidiKey?.countInMode == CountInMode.NONE) {
+                    h.isLooping = true
+                }
+            }
+        }
     private data class MidiLoadKey(
         val score: Score,
         val sourceTempo: Boolean,
@@ -386,6 +398,9 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         val nextRounds = if (enabled) 0 else 1
         rounds = nextRounds
         session = session?.copy(repeats = nextRounds)
+        if (!countInMode.hasCountIn && progress.phase in listOf(Phase.PLAYING, Phase.PAUSED)) {
+            host?.isLooping = enabled
+        }
         if (!enabled && pendingLoopRestart) {
             pendingLoopRestart = false
             round = 0
@@ -568,15 +583,19 @@ class AlphaPlayback(context: Context) : PracticePlayback {
             if (rounds > 0 && round >= rounds) {
                 round = 0
                 pendingLoopRestart = false
+                engineHost.isLooping = false
                 positions = emptyList(); cursor = null
                 resetCountInVisual()
                 stopDisplayCursor()
                 scoreCursor.stop()
                 progress = Progress(Phase.ENDED, progress.tick, "本次练习结束")
                 audio.abandonAudioFocusRequest(focusRequest)
+            } else if (engineHost.isLooping) {
+                // Native seamless looping is active (0-beat mode): keep playing without stop/count-in.
+                engineHost.isLooping = !countInMode.hasCountIn && (rounds == 0 || round < rounds - 1)
             } else {
                 // Keep api.isLooping = false so the current pass rings out cleanly and the
-                // subsequent Paused(stopped = true) state transitions smoothly into the next count-in.
+                // subsequent Paused(stopped = true) state transitions smoothly into the next pass.
                 pendingLoopRestart = true
                 stopDisplayCursor()
                 positions = emptyList()
@@ -683,21 +702,26 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         if (!ready || s.range.first !in visits.indices || s.range.last !in visits.indices) return
         if (loadedMidiKey?.countInMode != countInMode) {
             val savedRound = round
-            startVisits(s.range.first, s.range.last, s.repeats, true, s.sourceTempo, s.bpm, s.tempoMultiplier, s.range.first)
+            startVisits(s.range.first, s.range.last, s.repeats, countInMode.hasCountIn, s.sourceTempo, s.bpm, s.tempoMultiplier, s.range.first)
             round = savedRound
             return
         }
         val entryVisit = s.range.first
         val plan = s.sequence.performance
-        val countInPlan = planForEntry(plan, visits[entryVisit].masterBar, entryVisit)
+        val useCountIn = countInMode.hasCountIn
+        val countInPlan = if (useCountIn) planForEntry(plan, visits[entryVisit].masterBar, entryVisit) else null
         stopDisplayCursor()
-        countIn = true
+        countIn = useCountIn
         beginning = true
         pausedDuringCountIn = false
         countInEntryVisit = entryVisit
         activeCountInPlan = countInPlan
         lastNativeBeatOrdinal = 0
-        countInCue = CountInVisualState(active = true, plan = countInPlan, currentClick = 0, entryFlash = false)
+        countInCue = if (useCountIn && countInPlan != null) {
+            CountInVisualState(active = true, plan = countInPlan, currentClick = 0, entryFlash = false)
+        } else {
+            CountInVisualState()
+        }
         currentVisit = entryVisit
         currentTick = visits[entryVisit].start
         positions = emptyList()
@@ -705,16 +729,16 @@ class AlphaPlayback(context: Context) : PracticePlayback {
             alphaTab.collections.DoubleList(checkNotNull(selectedTrack).index)
         )
         val startBeat = h.tickCache?.findBeat(trackLookup, currentTick)?.beat
-        scoreCursor.prepare(true, startBeat)
-        h.isLooping = false
+        scoreCursor.prepare(useCountIn, startBeat)
+        h.isLooping = !useCountIn && (rounds == 0 || round < rounds - 1)
         h.tickPosition = currentTick
         updateCursor()
-        applyMix(countInOnPlay = true)
+        applyMix(countInOnPlay = useCountIn)
         awaitingPlayState = true
         progress = progress.copy(phase = Phase.PLAYING)
         beginning = false
         val started = h.play()
-        Log.i("AlphaPractice", "loop-pass round=$round first=$entryVisit tick=$currentTick accepted=$started")
+        Log.i("AlphaPractice", "loop-pass round=$round first=$entryVisit tick=$currentTick countIn=$useCountIn isLooping=${h.isLooping} accepted=$started")
         if (!started) {
             awaitingPlayState = false
             fail(IllegalStateException("引擎尚未能开始播放，请重试"))
@@ -745,12 +769,13 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         pendingStart = null; pendingLoopRestart = false; pausedDuringCountIn = false; awaitingPlayState = false
         h.stop()
         auditioning = false; pausedTick = null; round = 0; rounds = repeats
+        val useCountIn = pre && countInMode.hasCountIn
         countInEntryVisit = entryVisit
-        val countInPlan = if (pre) planForEntry(sequence?.performance, projection!!.visits[entryVisit].masterBar, entryVisit) else null
+        val countInPlan = if (useCountIn) planForEntry(sequence?.performance, projection!!.visits[entryVisit].masterBar, entryVisit) else null
         activeCountInPlan = countInPlan
         lastNativeBeatOrdinal = 0
-        countIn = pre; positions = emptyList()
-        countInCue = if (pre && countInPlan != null) {
+        countIn = useCountIn; positions = emptyList()
+        countInCue = if (useCountIn && countInPlan != null) {
             CountInVisualState(active = true, plan = countInPlan, currentClick = 0, entryFlash = false)
         } else {
             CountInVisualState()
@@ -763,7 +788,7 @@ class AlphaPlayback(context: Context) : PracticePlayback {
                 fail(IllegalStateException("播放器未接受目标速度，请重试"))
                 return@start
             }
-            h.isLooping = false
+            h.isLooping = !useCountIn && !countInMode.hasCountIn && (repeats == 0 || repeats > 1)
             currentTick = visits[entryVisit].start; currentVisit = entryVisit
             val trackLookup = alphaTab.core.ecmaScript.Set<Double>(
                 alphaTab.collections.DoubleList(checkNotNull(selectedTrack).index)
@@ -775,7 +800,7 @@ class AlphaPlayback(context: Context) : PracticePlayback {
             h.tickPosition = currentTick
             updateCursor()
             beginning = true
-            applyMix(countInOnPlay = pre)
+            applyMix(countInOnPlay = useCountIn)
             if (audio.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                 awaitingPlayState = true
                 progress = progress.copy(phase = Phase.PLAYING); beginning = false
@@ -860,6 +885,7 @@ class AlphaPlayback(context: Context) : PracticePlayback {
         }
         if (auditioning) { host?.stop(); auditioning = false }
         if (audio.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            host?.isLooping = !countInMode.hasCountIn && (rounds == 0 || round < rounds - 1)
             applyMix(countInOnPlay = false)
             scoreCursor.follow()
             pausedTick?.let { host?.tickPosition = it }

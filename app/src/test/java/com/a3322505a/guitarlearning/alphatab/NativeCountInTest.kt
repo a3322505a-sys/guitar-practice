@@ -615,6 +615,65 @@ class NativeCountInTest {
         assertEquals(5, CountInPlan.forMeter(firstVisit.measure.meter, Q.ZERO, CountInMode.FOUR_BEATS).totalClicks)
     }
 
+    @Test fun noneCountInModeSkipsPreparationPreservesMeterAndEnablesSeamlessNativeLoop() {
+        val m44 = Meter(4, 4, listOf(1, 1, 1, 1))
+        val m24 = Meter(2, 4, listOf(1, 1))
+        assertEquals(0, CountInPlan.forMeter(m44, Q(2), CountInMode.NONE).totalClicks)
+        assertEquals(4, CountInPlan.midiNumeratorFor(m44, Q(2), CountInMode.NONE))
+        assertEquals(2, CountInPlan.midiNumeratorFor(m24, Q.ZERO, CountInMode.NONE))
+        assertEquals(CountInMode.NONE, CountInMode.fromPref("0"))
+
+        ShadowChoreographer.setPaused(true)
+        ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
+        val context = RuntimeEnvironment.getApplication()
+        val fake = FakeEngineHost()
+        val player = AlphaPlayback(context)
+        try {
+            player.attachHost(fake)
+            val phrase = SongTestLibrary.repository.resolve(PracticeKey("personal.jpop-chords-20261103", "basic").encoded)
+            val sequence = phrase.sequence
+            player.prepareSequence(sequence)
+            val deadline = System.currentTimeMillis() + 5000L
+            while (fake.score == null && System.currentTimeMillis() < deadline) {
+                Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20))
+                Thread.sleep(10)
+            }
+            fake.emitInitialMidiLoad()
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20))
+
+            player.countInMode = CountInMode.NONE
+            player.start(sequence, 72, follow = true, repeats = 0, range = BarRange(0, 3), sourceTempo = true, multiplier = 1.0)
+            fake.emitInitialMidiLoad()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+            assertEquals(Phase.PLAYING, player.progress.phase)
+            assertFalse("NONE mode must not show count-in cue", player.countInCue.active)
+            assertEquals(0.0, fake.countInVolume, 1e-9)
+            assertTrue("NONE mode with repeats=0 must enable native seamless looping", fake.isLooping)
+            val playsBeforeWrap = fake.playCalls
+
+            // Native loop wrap fires playerFinished without stopping or restarting play().
+            fake.emitPlayerState(PlayerState.Playing)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            fake.emitPlayerFinished()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(Phase.PLAYING, player.progress.phase)
+            assertTrue(fake.isLooping)
+            assertEquals("Seamless loop must not call play() again", playsBeforeWrap, fake.playCalls)
+            assertEquals(0.0, fake.countInVolume, 1e-9)
+
+            // Disabling looping mid-pass immediately disables native isLooping so pass ends cleanly.
+            player.setLooping(false)
+            assertFalse(fake.isLooping)
+            fake.emitPlayerFinished()
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(Phase.ENDED, player.progress.phase)
+        } finally {
+            player.release()
+            ShadowChoreographer.setPaused(false)
+        }
+    }
+
     private class FakeEngineHost : EngineHost {
         override var settings: Settings = AlphaScoreAdapter.settings()
         override var tracks: List<Track> = emptyList()
